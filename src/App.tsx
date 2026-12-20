@@ -21,8 +21,50 @@ const load=async()=>{setLoading(true);setError('');try{const data=await getFixtu
 useEffect(()=>{load()},[date,apiConfig]);
 const shown=useMemo(()=>fixtures.filter(f=>(f.home+' '+f.away+' '+f.league).toLowerCase().includes(query.toLowerCase())&&(!live||f.status==='LIVE')), [fixtures,query,live]);
 const opportunities=useMemo(()=>fixtures.flatMap(f=>Object.entries(f.odds).map(([market,odd])=>({f,market,odd,prob:probability(odd)})).filter(x=>x.odd>=Number(minOdds)&&x.odd<=Number(maxOdds)&&x.prob>=Number(minProb))).sort((a,b)=>b.prob-a.prob),[fixtures,minOdds,maxOdds,minProb]);
-const makeTicket=()=>{const pool=fixtures.flatMap(f=>Object.entries(f.odds).map(([market,odd])=>({fixture:f,market,odd,prob:probability(odd)}))).filter(x=>x.odd>=1.01&&x.odd<=10&&!['LIVE','1H','2H','HT','ET','FT','AET','PEN','CANC','PST','ABD','AWD','WO'].includes(x.fixture.status)).sort((a,b)=>a.odd-b.odd);if(pool.length<10){setGeneratorMessage('Nu există suficiente cote reale. Sunt necesare cel puțin 10 meciuri cu piețe și cote furnizate de API-Football.');return;}const built:SavedTicket[]=[];const used=new Set<string>();for(let n=0;n<4;n++){const selected:Leg[]=[];const seenFixtures=new Set<number>();let total=1;const ordered=[...pool].sort((a,b)=>{const au=used.has(a.fixture.id+'|'+a.market)?1:0,bu=used.has(b.fixture.id+'|'+b.market)?1:0;return au-bu||a.odd-b.odd;});for(const pick of ordered){if(selected.length>=30||(selected.length>=Math.max(10,legs)&&total>=50))break;if(seenFixtures.has(pick.fixture.id))continue;if(total*pick.odd>150)continue;selected.push({fixture:pick.fixture,market:pick.market,odd:pick.odd});seenFixtures.add(pick.fixture.id);total*=pick.odd;}if(selected.length>=10&&total>=50&&total<=150){selected.forEach(x=>used.add(x.fixture.id+'|'+x.market));built.push({id:(Date.now()+n).toString(),createdAt:new Date().toISOString(),legs:selected,status:'pending'});}}if(!built.length){setGeneratorMessage('Nu se pot construi bilete valide din cotele reale disponibile: sunt necesare minimum 10 selecții distincte, iar cota totală trebuie să fie între 50 și 150. Actualizează meciurile sau verifică accesul API la piețe.');return;}setSavedTickets(old=>{const updated=[...built,...old];localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});setGeneratorMessage('Au fost create '+built.length+' din 4 bilete. Fiecare are minimum 10 meciuri, maximum 30 și cotă totală între 50 și 150. Selecțiile sunt ordonate după cota individuală mică, nu alese doar pentru a umfla cota.');setTab('tickets')};
-const openMatch=async(f:Fixture)=>{setSelectedFixture(f);setMatchAnalysis(null);setAnalysisError('');setTab('match-detail');setAnalysisLoading(true);try{const result=await getFixtureAnalysis(f,apiConfig.apiFootball);setMatchAnalysis(result);}catch(e){setAnalysisError(e instanceof Error?e.message:'Nu s-au putut încărca datele meciului.');}finally{setAnalysisLoading(false)}};
+const makeTicket=()=>{
+ const min= Math.max(1.01,Number(minOdds)||1.10), max=Math.min(10,Number(maxOdds)||10), minP=Math.max(0,Math.min(100,Number(minProb)||0)), target=Math.max(10,Math.min(30,Number(legs)||12));
+ const finished=['FT','AET','PEN','CANC','PST','ABD','AWD','WO'];
+ const pool=fixtures.flatMap(f=>Object.entries(f.odds||{}).map(([market,odd])=>({fixture:f,market,odd:Number(odd),prob:probability(Number(odd))})))
+  .filter(x=>Number.isFinite(x.odd)&&x.odd>=min&&x.odd<=max&&x.prob>=minP&&!finished.includes(x.fixture.status)&&x.fixture.status!=='LIVE')
+  .sort((a,b)=>a.odd-b.odd);
+ const fixtureCount=new Set(pool.map(x=>x.fixture.id)).size;
+ if(fixtureCount<10){setGeneratorMessage('Nu pot genera bilete: după aplicarea filtrelor există doar '+fixtureCount+' meciuri distincte cu cote reale eligibile. Sunt necesare minimum 10. Verifică API-ul, intervalul cotelor și probabilitatea minimă.');return;}
+ const built:SavedTicket[]=[];
+ const signatures=new Set<string>();
+ const now=Date.now();
+ // Fiecare bilet este căutat independent: biletele pot folosi meciuri comune,
+ // dar în interiorul unui bilet un meci apare o singură dată.
+ for(let n=0;n<4;n++){
+  let found:Leg[]|null=null;
+  for(let count=target;count<=30&&!found;count++){
+   for(let attempt=0;attempt<12000&&!found;attempt++){
+    const shuffled=[...pool].sort((a,b)=>(Math.random()-0.5)+(a.odd-b.odd)*0.015);
+    const chosen:Leg[]=[];const usedFixtures=new Set<number>();let total=1;
+    for(const pick of shuffled){
+     if(chosen.length>=count)break;
+     if(usedFixtures.has(pick.fixture.id))continue;
+     const next=total*pick.odd;
+     if(next>150)continue;
+     chosen.push({fixture:pick.fixture,market:pick.market,odd:pick.odd});
+     usedFixtures.add(pick.fixture.id);total=next;
+     if(chosen.length>=10&&total>=50)break;
+    }
+    if(chosen.length>=count&&chosen.length>=10&&total>=50&&total<=150){
+     const signature=chosen.map(x=>x.fixture.id+'|'+x.market).sort().join(';');
+     if(!signatures.has(signature)){signatures.add(signature);found=chosen;}
+    }
+   }
+  }
+  if(found)built.push({id:(now+n).toString(),createdAt:new Date().toISOString(),legs:found,status:'pending'});
+ }
+ if(built.length!==4){
+  setGeneratorMessage('Am putut construi '+built.length+' din 4 bilete. Cu filtrele actuale nu există suficiente combinații distincte care să respecte simultan '+target+'–30 selecții, cota 50–150 și probabilitatea minimă de '+minP+'%. Nu am inventat cote și nu am salvat bilete incomplete. Încearcă să reduci probabilitatea minimă sau să mărești intervalul cotelor.');
+  return;
+ }
+ setSavedTickets(old=>{const updated=[...built,...old];localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});
+ setGeneratorMessage('Au fost generate 4 bilete valide. Fiecare respectă filtrele, are minimum '+target+' și maximum 30 selecții și cotă totală între 50 și 150.');
+ setTab('tickets');
+};const openMatch=async(f:Fixture)=>{setSelectedFixture(f);setMatchAnalysis(null);setAnalysisError('');setTab('match-detail');setAnalysisLoading(true);try{const result=await getFixtureAnalysis(f,apiConfig.apiFootball);setMatchAnalysis(result);}catch(e){setAnalysisError(e instanceof Error?e.message:'Nu s-au putut încărca datele meciului.');}finally{setAnalysisLoading(false)}};
 const addManualPick=(market:string,odd:number)=>{if(!selectedFixture)return;setManualPicks(old=>old.some(x=>x.fixture.id===selectedFixture.id&&x.market===market)?old:[...old,{fixture:selectedFixture,market,odd}]);};
 const saveManualTicket=()=>{if(!manualPicks.length)return;const next:SavedTicket={id:Date.now().toString(),createdAt:new Date().toISOString(),legs:manualPicks,status:'pending'};setSavedTickets(old=>{const updated=[next,...old];localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});setManualPicks([]);setTab('tickets')};
 const setTicketStatus=(id:string,status:SavedTicket['status'])=>setSavedTickets(old=>{const updated=old.map(t=>t.id===id?{...t,status}:t);localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});
