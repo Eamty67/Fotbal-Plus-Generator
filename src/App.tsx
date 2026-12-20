@@ -15,6 +15,7 @@ const demo:Fixture[]=[
 ];
 function probability(odds:number){return odds>1?100/odds:0}
 function App(){const [tab,setTab]=useState<Tab>('overview'),[fixtures,setFixtures]=useState<Fixture[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[live,setLive]=useState(false),[query,setQuery]=useState(''),[minOdds,setMinOdds]=useState('1.10'),[maxOdds,setMaxOdds]=useState('5.00'),[minProb,setMinProb]=useState('55'),[legs,setLegs]=useState(4),[ticket,setTicket]=useState<Fixture[]>([]),[mobile,setMobile]=useState(false),[date,setDate]=useState(new Date().toISOString().slice(0,10));
+const [apiConfig,setApiConfig]=useState<ApiConfig>(readConfig),[apiTest,setApiTest]=useState(''),[savedTickets,setSavedTickets]=useState<SavedTicket[]>(readTickets);
 const load=async()=>{setLoading(true);setError('');try{const data=await getFixtures(date,apiConfig);setFixtures(data);if(!data.length)setError('Nu există meciuri returnate de furnizor pentru data selectată.');}catch(e){setError(e instanceof Error?e.message:'Nu s-au putut încărca meciurile.');}finally{setLoading(false)}};
 useEffect(()=>{load()},[date,apiConfig]);
 const shown=useMemo(()=>fixtures.filter(f=>(f.home+' '+f.away+' '+f.league).toLowerCase().includes(query.toLowerCase())&&(!live||f.status==='LIVE')), [fixtures,query,live]);
