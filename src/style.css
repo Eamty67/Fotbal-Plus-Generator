@@ -6,3 +6,5 @@
 
 /* Provider and Telegram connection checks */
 .test-connection-btn{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;padding:9px 12px;border:1px solid #247a65;background:#12352f;color:#52dfb6;border-radius:7px;font-size:10px;font-weight:800}.test-connection-btn:disabled{opacity:.55;cursor:wait}.connection-result{display:block!important;margin-top:9px!important;padding:9px 10px;border-radius:6px;background:#0c1b27;color:#a8c6d3!important;line-height:1.5}.telegram-settings{border-color:#27604f}.telegram-settings h3{color:#eaf8f3}
+
+.bottom-back{position:fixed;left:calc(50% + 125px);bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border:1px solid #27866d;border-radius:24px;background:#102d29;color:#61e5bd;font-size:12px;font-weight:800;box-shadow:0 5px 22px #0008}.bottom-back:active{transform:translateX(-50%) scale(.97)}@media(max-width:760px){.bottom-back{left:50%;bottom:max(12px,env(safe-area-inset-bottom));min-height:46px;padding:0 24px}.content{padding-bottom:90px}}
