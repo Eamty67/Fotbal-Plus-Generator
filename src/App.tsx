@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
 import {Activity,ArrowLeft,BarChart3,CalendarDays,ChartNoAxesCombined,CircleHelp,Clock3,Flame,LayoutDashboard,ListChecks,Menu,RefreshCw,Search,Settings2,ShieldCheck,SlidersHorizontal,Sparkles,Ticket,TrendingUp,Trophy,X} from 'lucide-react';
-import {getFixtures,getRundownEvents,testFootballData,type Fixture} from './api';
+import {getFixtures,getRundownEvents,type Fixture} from './api';
 type Tab='overview'|'matches'|'value'|'statistics'|'generator'|'tickets'|'performance'|'settings';
 type Leg={fixture:Fixture;market:string;odd:number};
 type SavedTicket={id:string;createdAt:string;legs:Leg[];status:'pending'|'won'|'lost'|'void'};
