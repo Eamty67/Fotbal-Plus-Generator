@@ -1,11 +1,11 @@
 export type Fixture={id:number;league:string;country:string;home:string;away:string;kickoff:string;status:string;homeForm?:string;awayForm?:string;homeGoals?:number;awayGoals?:number;odds:Record<string,number>;source:string};
-const KEY=import.meta.env.VITE_API_FOOTBALL_KEY as string|undefined;
-export async function getFixtures(date:string):Promise<Fixture[]>{
- if(!KEY) return [];
- const response=await fetch('https://v3.football.api-sports.io/fixtures?date='+encodeURIComponent(date)+'&timezone=Europe%2FBucharest',{headers:{'x-apisports-key':KEY}});
- if(!response.ok) throw new Error('API-Football a răspuns cu HTTP '+response.status+'.');
- const payload=await response.json();
- if(payload.errors&&Object.keys(payload.errors).length) throw new Error('Eroare API: '+JSON.stringify(payload.errors));
- const rows=Array.isArray(payload.response)?payload.response:[];
- return rows.map((r:any)=>({id:r.fixture.id,league:r.league.name,country:r.league.country,home:r.teams.home.name,away:r.teams.away.name,kickoff:new Date(r.fixture.date).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Bucharest'}),status:r.fixture.status.short==='1H'||r.fixture.status.short==='2H'||r.fixture.status.short==='HT'?'LIVE':r.fixture.status.short,homeGoals:r.goals.home??undefined,awayGoals:r.goals.away??undefined,odds:{},source:'API-FOOTBALL'} as Fixture));
+export type ApiConfig={apiFootball?:string;theRundown?:string;footballData?:string};
+const stored=():ApiConfig=>{try{return JSON.parse(localStorage.getItem('fp_api_config')||'{}')}catch{return {}}};
+const apiError=async(r:Response,name:string)=>{if(!r.ok)throw new Error(name+' a răspuns HTTP '+r.status+'. Verifică cheia și planul API.');return r.json()};
+export async function getFixtures(date:string,config:ApiConfig={}):Promise<Fixture[]>{
+ const keys={...stored(),...config};
+ if(keys.apiFootball){const r=await fetch('https://v3.football.api-sports.io/fixtures?date='+encodeURIComponent(date)+'&timezone=Europe%2FBucharest',{headers:{'x-apisports-key':keys.apiFootball}});const p=await apiError(r,'API-Football');if(p.errors&&Object.keys(p.errors).length)throw new Error('API-Football: '+JSON.stringify(p.errors));const rows=Array.isArray(p.response)?p.response:[];return rows.map((x:any)=>({id:x.fixture.id,league:x.league.name,country:x.league.country,home:x.teams.home.name,away:x.teams.away.name,kickoff:new Date(x.fixture.date).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Bucharest'}),status:['1H','2H','HT','ET','P'].includes(x.fixture.status.short)?'LIVE':x.fixture.status.short,homeGoals:x.goals.home??undefined,awayGoals:x.goals.away??undefined,odds:{},source:'API-FOOTBALL'} as Fixture));}
+ if(keys.footballData){const r=await fetch('https://api.football-data.org/v4/matches?dateFrom='+date+'&dateTo='+date,{headers:{'X-Auth-Token':keys.footballData}});const p=await apiError(r,'Football-Data.org');return (p.matches||[]).map((x:any)=>({id:x.id,league:x.competition?.name||'Fotbal',country:x.area?.name||'',home:x.homeTeam?.name||'Gazde',away:x.awayTeam?.name||'Oaspeți',kickoff:new Date(x.utcDate).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Bucharest'}),status:x.status==='IN_PLAY'||x.status==='PAUSED'?'LIVE':x.status==='FINISHED'?'FT':x.status,homeGoals:x.score?.fullTime?.home??undefined,awayGoals:x.score?.fullTime?.away??undefined,odds:{},source:'FOOTBALL-DATA'} as Fixture));}
+ return [];
 }
+export async function getRundownEvents(date:string,key:string){const url='https://therundown.io/api/v2/sports/3/events/'+encodeURIComponent(date)+'?market_ids=1,2,3,41,42,43&main_line=true&hide_closed=true';const r=await fetch(url,{headers:{'X-TheRundown-Key':key}});return apiError(r,'TheRundown V2');}
