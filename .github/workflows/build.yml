@@ -18,6 +18,27 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npx cap add android
+      - name: Keep Android signing key stable and increment app version
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p "$HOME/.android"
+          cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle")
+          source = gradle.read_text()
+          number = int(os.environ["BUILD_NUMBER"])
+          source, count = re.subn(r'versionCode\s+\d+', f'versionCode {number}', source, count=1)
+          if count != 1:
+              raise SystemExit("Nu am putut actualiza versionCode în android/app/build.gradle")
+          source, count = re.subn(r'versionName\s+"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
+          if count != 1:
+              raise SystemExit("Nu am putut actualiza versionName în android/app/build.gradle")
+          gradle.write_text(source)
+          print(f"Android version: 1.0.{number} ({number})")
+          PY
       - run: npx cap sync android
       - name: Build debug APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
