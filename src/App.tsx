@@ -19,59 +19,52 @@ function App(){const [tab,setTab]=useState<Tab>('overview'),[fixtures,setFixture
 const [apiConfig,setApiConfig]=useState<ApiConfig>(readConfig),[apiTest,setApiTest]=useState(''),[savedTickets,setSavedTickets]=useState<SavedTicket[]>(readTickets),[connectionStatus,setConnectionStatus]=useState<Record<string,string>>({}),[testing,setTesting]=useState<string>('');
 const [selectedFixture,setSelectedFixture]=useState<Fixture|null>(null),[matchAnalysis,setMatchAnalysis]=useState<MatchAnalysis|null>(null),[analysisLoading,setAnalysisLoading]=useState(false),[analysisError,setAnalysisError]=useState(''),[manualPicks,setManualPicks]=useState<Leg[]>([]),[generatorMessage,setGeneratorMessage]=useState('');
 const load=async()=>{setLoading(true);setError('');try{const data=await getFixtures(date,apiConfig);setFixtures(data);if(!data.length)setError('Nu există meciuri returnate de furnizor pentru data selectată.');}catch(e){setError(e instanceof Error?e.message:'Nu s-au putut încărca meciurile.');}finally{setLoading(false)}};
-useEffect(()=>{load()},[date,apiConfig]);
+const [configRevision,setConfigRevision]=useState(0);\nuseEffect(()=>{let active=true;const refresh=async()=>{if(!active)return;await load()};refresh();const timer=window.setInterval(refresh,5*60*1000);const onFocus=()=>{if(document.visibilityState==='visible')refresh()};document.addEventListener('visibilitychange',onFocus);return()=>{active=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',onFocus)}},[date,configRevision]);
 const shown=useMemo(()=>fixtures.filter(f=>(f.home+' '+f.away+' '+f.league).toLowerCase().includes(query.toLowerCase())&&(!live||f.status==='LIVE')), [fixtures,query,live]);
 const opportunities=useMemo(()=>fixtures.flatMap(f=>Object.entries(f.odds).map(([market,odd])=>({f,market,odd,prob:probability(odd)})).filter(x=>x.odd>=Number(minOdds)&&x.odd<=Number(maxOdds)&&x.prob>=Number(minProb))).sort((a,b)=>b.prob-a.prob),[fixtures,minOdds,maxOdds,minProb]);
 const makeTicket=()=>{
- const min= Math.max(1.01,Number(minOdds)||1.10), max=Math.min(10,Number(maxOdds)||10), minP=Math.max(0,Math.min(100,Number(minProb)||0)), target=Math.max(10,Math.min(30,Number(legs)||12));
+ const min=Math.max(1.01,Number(minOdds)||1.10),max=Math.min(100,Number(maxOdds)||10),minP=Math.max(0,Math.min(100,Number(minProb)||0)),target=Math.max(10,Math.min(30,Number(legs)||12));
+ if(max<min){setGeneratorMessage('Cota maximă trebuie să fie mai mare sau egală cu cota minimă.');return;}
  const finished=['FT','AET','PEN','CANC','PST','ABD','AWD','WO'];
- const pool=fixtures.flatMap(f=>Object.entries(f.odds||{}).map(([market,odd])=>({fixture:f,market,odd:Number(odd),prob:probability(Number(odd))})))
-  .filter(x=>Number.isFinite(x.odd)&&x.odd>=min&&x.odd<=max&&x.prob>=minP&&!finished.includes(x.fixture.status)&&x.fixture.status!=='LIVE')
-  .sort((a,b)=>a.odd-b.odd);
- const fixtureCount=new Set(pool.map(x=>x.fixture.id)).size;
- if(fixtureCount<10){setGeneratorMessage('Nu pot genera bilete: după aplicarea filtrelor există doar '+fixtureCount+' meciuri distincte cu cote reale eligibile. Sunt necesare minimum 10. Verifică API-ul, intervalul cotelor și probabilitatea minimă.');return;}
- const built:SavedTicket[]=[];
- const signatures=new Set<string>();
- const now=Date.now();
- // Fiecare bilet este căutat independent: biletele pot folosi meciuri comune,
- // dar în interiorul unui bilet un meci apare o singură dată.
+ const candidates=fixtures.flatMap(f=>Object.entries(f.odds||{}).map(([market,odd])=>({fixture:f,market,odd:Number(odd),prob:probability(Number(odd))}))).filter(x=>Number.isFinite(x.odd)&&x.odd>=min&&x.odd<=max&&x.prob>=minP&&!finished.includes(x.fixture.status)&&x.fixture.status!=='LIVE');
+ const grouped=new Map<number,typeof candidates>();
+ for(const item of candidates){const group=grouped.get(item.fixture.id)||[];group.push(item);grouped.set(item.fixture.id,group);}
+ const groups=Array.from(grouped.values()).map(group=>group.sort((a,b)=>a.odd-b.odd));
+ if(groups.length<target){setGeneratorMessage('Nu pot genera bilete: există doar '+groups.length+' meciuri distincte cu cote reale care respectă filtrele. Sunt necesare minimum '+target+'. Verifică sursa cotelor sau filtrele.');return;}
+ const built:SavedTicket[]=[];const signatures=new Set<string>();const now=Date.now();const minLog=Math.log(50),maxLog=Math.log(150);
+ const shuffle=<T,>(items:T[])=>{const out=[...items];for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;};
  for(let n=0;n<4;n++){
   let found:Leg[]|null=null;
-  for(let count=target;count<=30&&!found;count++){
-   for(let attempt=0;attempt<12000&&!found;attempt++){
-    const shuffled=[...pool].sort((a,b)=>(Math.random()-0.5)+(a.odd-b.odd)*0.015);
-    const chosen:Leg[]=[];const usedFixtures=new Set<number>();let total=1;
-    for(const pick of shuffled){
-     if(chosen.length>=count)break;
-     if(usedFixtures.has(pick.fixture.id))continue;
-     const next=total*pick.odd;
-     if(next>150)continue;
-     chosen.push({fixture:pick.fixture,market:pick.market,odd:pick.odd});
-     usedFixtures.add(pick.fixture.id);total=next;
-     if(chosen.length>=10&&total>=50)break;
+  for(let count=target;count<=Math.min(30,groups.length)&&!found;count++){
+   const ideal=Math.exp((minLog+maxLog)/(2*count));
+   for(let attempt=0;attempt<350&&!found;attempt++){
+    const order=shuffle(groups);const chosen:Leg[]=[];let totalLog=0;
+    for(const group of order){
+     if(chosen.length===count)break;
+     const viable=group.filter(x=>totalLog+Math.log(x.odd)<=maxLog);
+     if(!viable.length)continue;
+     const ranked=viable.map(x=>({x,score:Math.abs(Math.log(x.odd)-Math.log(ideal))})).sort((a,b)=>a.score-b.score);
+     const shortlist=ranked.slice(0,Math.min(4,ranked.length));const pick=shortlist[Math.floor(Math.random()*shortlist.length)].x;
+     chosen.push({fixture:pick.fixture,market:pick.market,odd:pick.odd});totalLog+=Math.log(pick.odd);
     }
-    if(chosen.length>=count&&chosen.length>=10&&total>=50&&total<=150){
-     const signature=chosen.map(x=>x.fixture.id+'|'+x.market).sort().join(';');
-     if(!signatures.has(signature)){signatures.add(signature);found=chosen;}
-    }
+    if(chosen.length!==count||totalLog<minLog||totalLog>maxLog)continue;
+    const signature=chosen.map(x=>x.fixture.id+'|'+x.market).sort().join(';');
+    if(!signatures.has(signature)){signatures.add(signature);found=chosen;}
    }
   }
   if(found)built.push({id:(now+n).toString(),createdAt:new Date().toISOString(),legs:found,status:'pending'});
  }
- if(built.length!==4){
-  setGeneratorMessage('Am putut construi '+built.length+' din 4 bilete. Cu filtrele actuale nu există suficiente combinații distincte care să respecte simultan '+target+'–30 selecții, cota 50–150 și probabilitatea minimă de '+minP+'%. Nu am inventat cote și nu am salvat bilete incomplete. Încearcă să reduci probabilitatea minimă sau să mărești intervalul cotelor.');
-  return;
- }
+ if(built.length!==4){setGeneratorMessage('Am găsit '+built.length+' din 4 bilete complete. Nu am salvat bilete incomplete. Pentru 4 bilete valide sunt necesare minimum '+target+' meciuri distincte cu cote reale, iar fiecare combinație trebuie să aibă cota totală 50–150. Redu probabilitatea minimă sau lărgește intervalul cotelor.');return;}
  setSavedTickets(old=>{const updated=[...built,...old];localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});
- setGeneratorMessage('Au fost generate 4 bilete valide. Fiecare respectă filtrele, are minimum '+target+' și maximum 30 selecții și cotă totală între 50 și 150.');
+ setGeneratorMessage('Au fost generate 4 bilete valide. Fiecare are '+built[0].legs.length+'–30 selecții, cote reale și cotă totală între 50 și 150.');
  setTab('tickets');
-};const openMatch=async(f:Fixture)=>{setSelectedFixture(f);setMatchAnalysis(null);setAnalysisError('');setTab('match-detail');setAnalysisLoading(true);try{const result=await getFixtureAnalysis(f,apiConfig.apiFootball);setMatchAnalysis(result);}catch(e){setAnalysisError(e instanceof Error?e.message:'Nu s-au putut încărca datele meciului.');}finally{setAnalysisLoading(false)}};
+}const openMatch=async(f:Fixture)=>{setSelectedFixture(f);setMatchAnalysis(null);setAnalysisError('');setTab('match-detail');setAnalysisLoading(true);try{const result=await getFixtureAnalysis(f,apiConfig.apiFootball);setMatchAnalysis(result);}catch(e){setAnalysisError(e instanceof Error?e.message:'Nu s-au putut încărca datele meciului.');}finally{setAnalysisLoading(false)}};
 const addManualPick=(market:string,odd:number)=>{if(!selectedFixture)return;setManualPicks(old=>old.some(x=>x.fixture.id===selectedFixture.id&&x.market===market)?old:[...old,{fixture:selectedFixture,market,odd}]);};
 const saveManualTicket=()=>{if(!manualPicks.length)return;const next:SavedTicket={id:Date.now().toString(),createdAt:new Date().toISOString(),legs:manualPicks,status:'pending'};setSavedTickets(old=>{const updated=[next,...old];localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});setManualPicks([]);setTab('tickets')};
 const setTicketStatus=(id:string,status:SavedTicket['status'])=>setSavedTickets(old=>{const updated=old.map(t=>t.id===id?{...t,status}:t);localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});
 const sendTelegram=async(t:SavedTicket)=>{const body=['⚽ FOTBAL PLUS · BILET GENERAT',...t.legs.map((l,i)=>`${i+1}. ${l.fixture.home} - ${l.fixture.away} | ${l.market} | cotă ${l.odd.toFixed(2)}`),`Statut: ${t.status==='pending'?'În așteptare':t.status==='won'?'Câștigat':t.status==='lost'?'Pierdut':'Anulat'}`].join('\n');if(apiConfig.telegramToken&&apiConfig.telegramChatId){try{const r=await fetch('https://api.telegram.org/bot'+apiConfig.telegramToken+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:apiConfig.telegramChatId,text:body})});const p=await r.json();if(!r.ok||!p.ok)throw new Error(p.description||'Telegram a respins mesajul.');setApiTest('Biletul a fost trimis cu succes în Telegram.');}catch(e){setApiTest('Nu s-a putut trimite în Telegram: '+(e instanceof Error?e.message:'eroare de conexiune'));}}else{setApiTest('Configurează mai întâi Bot Token și Chat ID în Configurare API pentru trimitere directă.');setTab('settings');}};
 const testConnection=async(provider:'apiFootball'|'theRundown'|'footballData'|'telegram')=>{setTesting(provider);setConnectionStatus(s=>({...s,[provider]:'Se testează conexiunea...'}));try{if(provider==='apiFootball'){if(!apiConfig.apiFootball)throw new Error('Introdu cheia API-Football și salveaz-o.');const r=await fetch('https://v3.football.api-sports.io/status',{headers:{'x-apisports-key':apiConfig.apiFootball}});const p=await r.json();if(!r.ok||p.errors&&Object.keys(p.errors).length)throw new Error('Cheie respinsă sau acces indisponibil (HTTP '+r.status+').');setConnectionStatus(s=>({...s,apiFootball:'Conectat. API-Football a răspuns corect.'}));}else if(provider==='theRundown'){if(!apiConfig.theRundown)throw new Error('Introdu cheia TheRundown și salveaz-o.');const rundown=await getRundownEvents(date,apiConfig.theRundown);const count=Array.isArray(rundown?.events)?rundown.events.length:0;setConnectionStatus(s=>({...s,theRundown:'Conectat. '+count+' evenimente fotbal returnate pentru '+date+'. Apasă Actualizează pentru a încărca meciurile și cotele.'}));}else if(provider==='footballData'){if(!apiConfig.footballData)throw new Error('Introdu tokenul Football-Data și salvează-l.');const r=await fetch('https://api.football-data.org/v4/matches?dateFrom='+date+'&dateTo='+date,{headers:{'X-Auth-Token':apiConfig.footballData,'Accept':'application/json'}});let p:any;try{p=await r.json()}catch{throw new Error('Răspuns invalid de la Football-Data.org.');}if(!r.ok)throw new Error('Football-Data.org HTTP '+r.status+': '+(p.message||JSON.stringify(p)));if(!Array.isArray(p.matches))throw new Error('API-ul nu a returnat lista matches.');setConnectionStatus(s=>({...s,footballData:'Conectat. Răspuns valid: '+p.matches.length+' meciuri pentru '+date+'.'}));}else{if(!apiConfig.telegramToken||!apiConfig.telegramChatId)throw new Error('Completează tokenul botului și Chat ID, apoi salvează.');const r=await fetch('https://api.telegram.org/bot'+apiConfig.telegramToken+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:apiConfig.telegramChatId,text:'✅ Test conexiune reușit! FOTBAL PLUS poate trimite biletele către acest chat.'})});const p=await r.json();if(!r.ok||!p.ok)throw new Error(p.description||'Telegram nu a acceptat mesajul.');setConnectionStatus(s=>({...s,telegram:'Conectat. Mesajul de test a fost trimis în Telegram.'}));}}catch(e){setConnectionStatus(s=>({...s,[provider]:'Eroare: '+(e instanceof Error?e.message:'Conexiunea a eșuat.')}));}finally{setTesting('');}};
-const saveApiConfig=(next:ApiConfig)=>{setApiConfig(next);localStorage.setItem('fp_api_config',JSON.stringify(next));setApiTest('Configurarea a fost salvată. Reîncarc automat meciurile și cotele fără să șterg biletele existente.');};
+const saveApiConfig=(next:ApiConfig)=>{setApiConfig(next);localStorage.setItem('fp_api_config',JSON.stringify(next));setConfigRevision(v=>v+1);setApiTest('Configurarea a fost salvată. Reîncarc automat meciurile și cotele fără să șterg biletele existente.');};
 const matchRows=(items:Fixture[])=>items.map(f=><article className="match-card" key={f.id}><div className="league-line"><span className="league-dot"/> {f.league} <span className="muted">{f.country}</span><span className="match-time"><Clock3 size={13}/> {f.kickoff}</span></div><div className="teams"><div className="team"><span className="crest">{f.home.slice(0,1)}</span><b>{f.home}</b></div><span className="versus">VS</span><div className="team away"><b>{f.away}</b><span className="crest">{f.away.slice(0,1)}</span></div></div><div className="form-row"><span>FORMĂ</span><span className="form">{f.homeForm||'—'}</span><span className="form">{f.awayForm||'—'}</span></div><div className="odds-row">{Object.entries(f.odds).slice(0,5).map(([k,v])=><div className="odd" key={k}><small>{k}</small><b>{v.toFixed(2)}</b></div>)}</div><div className="card-bottom"><span className="muted">Sursă: {f.source}</span><button className="text-button" onClick={()=>openMatch(f)}>Analizează <span>→</span></button></div></article>);
 return <div className="app-shell"><aside className={mobile?'sidebar open':'sidebar'}><div className="brand"><div className="brand-mark"><Activity size={23}/></div><div><strong>FOTBAL<span>+</span></strong><small>ANALIZĂ & PREDICȚII</small></div><button className="close-nav" onClick={()=>setMobile(false)}><X/></button></div><div className="side-label">MENIU PRINCIPAL</div><nav>{nav.map(n=><button key={n.id} className={tab===n.id?'nav-item active':'nav-item'} onClick={()=>{setTab(n.id);setMobile(false)}}><n.icon size={18}/>{n.label}{n.id==='value'&&<i className="nav-pulse"/>}</button>)}</nav><div className="sidebar-bottom"><div className="data-status"><span className="status-dot"/> CONEXIUNE DATE <b>{fixtures.length?'ACTIVĂ':'ÎN AȘTEPTARE'}</b><small>API-Football · TheRundown · Football-Data</small></div><button className={tab==='settings'?'nav-item active':'nav-item'} onClick={()=>setTab('settings')}><Settings2 size={18}/> Configurare API</button><div className="version">FOTBAL PLUS · v1.0.0</div></div></aside>{mobile&&<div className="scrim" onClick={()=>setMobile(false)}/>}<main className="main"><header className="topbar"><button className="back-btn" onClick={()=>setTab('overview')} aria-label="Înapoi"><ArrowLeft size={17}/><span>Înapoi</span></button><button className="menu-btn" onClick={()=>setMobile(true)}><Menu/></button><div className="crumb">FOTBAL PLUS <span>/</span> {nav.find(n=>n.id===tab)?.label.toUpperCase()}</div><div className="top-actions"><button className="settings-shortcut" onClick={()=>setTab('settings')}><Settings2 size={15}/><span>Configurare API</span></button><div className="today-pill"><span className="status-dot"/> SISTEM ONLINE</div><button className="icon-btn" onClick={load} title="Actualizează"><RefreshCw size={17} className={loading?'spin':''}/></button><div className="avatar">FP</div></div></header><div className="content"><section className="welcome"><div><div className="eyebrow"><span/> PLATFORMA DE ANALIZĂ FOTBALISTICĂ</div><h1>{tab==='overview'?'Bun venit în Fotbal Plus':nav.find(n=>n.id===tab)?.label}</h1><p>Analiză statistică, probabilități și identificarea oportunităților.</p></div><div className="date-control"><CalendarDays size={16}/><input type="date" value={date} onChange={e=>setDate(e.target.value)}/></div></section>
 {error&&<div className="notice"><CircleHelp size={17}/><div><b>Date live indisponibile</b><span>{error} {import.meta.env.VITE_API_FOOTBALL_KEY?'Verifică planul și conexiunea API.':'Configurează VITE_API_FOOTBALL_KEY în GitHub Secrets pentru date reale.'}</span></div></div>}
