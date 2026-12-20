@@ -1,4 +1,4 @@
-export type Fixture={id:number;providerFixtureId?:number;homeId?:number;awayId?:number;leagueId?:number;season?:number;league:string;country:string;home:string;away:string;kickoff:string;date:string;status:string;homeForm?:string;awayForm?:string;homeGoals?:number;awayGoals?:number;odds:Record<string,number>;source:string};
+export type Fixture={id:number;providerFixtureId?:number;homeId?:number;awayId?:number;leagueId?:number;season?:number;league:string;country:string;home:string;away:string;kickoff:string;date?:string;status:string;homeForm?:string;awayForm?:string;homeGoals?:number;awayGoals?:number;odds:Record<string,number>;source:string};
 export type ApiConfig={apiFootball?:string;theRundown?:string;footballData?:string};
 export type TeamRecent={id:number;date:string;opponent:string;homeAway:string;score:string;result:'W'|'D'|'L';league:string};
 export type TeamForm={teamId:number;teamName:string;played:number;wins:number;draws:number;losses:number;goalsFor:number;goalsAgainst:number;recent:TeamRecent[]};
