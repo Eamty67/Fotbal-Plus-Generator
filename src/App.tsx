@@ -5,7 +5,7 @@ type Tab='overview'|'matches'|'value'|'statistics'|'generator'|'tickets'|'perfor
 type Leg={fixture:Fixture;market:string;odd:number};
 type SavedTicket={id:string;createdAt:string;legs:Leg[];status:'pending'|'won'|'lost'|'void'};
 type ApiConfig={apiFootball:string;theRundown:string;footballData:string;telegramToken:string;telegramChatId:string};
-const readConfig=():ApiConfig=>{try{return JSON.parse(localStorage.getItem('fp_api_config')||'{}')}catch{return {apiFootball:'',theRundown:'',footballData:'',telegramToken:'',telegramChatId:''}}};
+const readConfig=():ApiConfig=>{const empty={apiFootball:'',theRundown:'',footballData:'',telegramToken:'',telegramChatId:''};try{return {...empty,...JSON.parse(localStorage.getItem('fp_api_config')||'{}')}}catch{return empty}};
 const readTickets=():SavedTicket[]=>{try{return JSON.parse(localStorage.getItem('fp_saved_tickets')||'[]')}catch{return []}};
 const nav:{id:Tab;label:string;icon:any}[]=[{id:'overview',label:'Panoramă',icon:LayoutDashboard},{id:'matches',label:'Meciuri',icon:CalendarDays},{id:'value',label:'Value bets',icon:TrendingUp},{id:'statistics',label:'Statistici',icon:BarChart3},{id:'generator',label:'Generator bilete',icon:Ticket},{id:'tickets',label:'Verifică bilete',icon:ShieldCheck},{id:'performance',label:'Performanță',icon:ChartNoAxesCombined},{id:'settings',label:'Configurare API',icon:Settings2}];
 const demo:Fixture[]=[
