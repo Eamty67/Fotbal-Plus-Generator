@@ -40,10 +40,10 @@ jobs:
           # The Capacitor-generated app/debug.keystore is ephemeral and caused
           # Build 65 to be signed with a different certificate than Build 64.
           source, count = re.subn(
-              r'(signingConfigs\\s*\\{\\s*debug\\s*\\{)(.*?)(\\}\\s*\\})',
+              r'(signingConfigs\s*\{\s*debug\s*\{)(.*?)(\}\s*\})',
               lambda m: m.group(1) + re.sub(
-                  r'storeFile\\s+file\\([^)]*\\)',
-                  'storeFile file("\\${rootProject.projectDir}/../.github/keys/debug.keystore")',
+                  r'storeFile\s+file\([^)]*\)',
+                  'storeFile file("${rootProject.projectDir}/../.github/keys/debug.keystore")',
                   m.group(2)
               ) + m.group(3),
               source, count=1, flags=re.S
