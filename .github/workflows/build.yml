@@ -43,18 +43,32 @@ jobs:
       - name: Configure persistent APK signing key
         shell: bash
         run: |
+          set -euo pipefail
           KEYSTORE="$GITHUB_WORKSPACE/.github/keys/debug.keystore"
-          test -s "$KEYSTORE"
-          keytool -list -keystore "$KEYSTORE" -storepass android -alias androiddebugkey >/dev/null
+          test -s "$KEYSTORE" || { echo "::error::Cheia de semnare lipsește sau este goală"; exit 1; }
+          # Detect the real alias stored in the persistent keystore. Older builds may
+          # have used a different alias than Android's default androiddebugkey.
+          KEY_LIST="$(keytool -list -keystore "$KEYSTORE" -storepass android 2>&1)" || {
+            echo "$KEY_LIST"
+            echo "::error::Keystore-ul existent nu poate fi deschis cu parola configurată"
+            exit 1
+          }
+          KEY_ALIAS="$(printf '%s\n' "$KEY_LIST" | sed -n 's/^[[:space:]]*[^:]*alias name:[[:space:]]*//Ip' | head -n 1)"
+          if [ -z "$KEY_ALIAS" ]; then
+            echo "$KEY_LIST"
+            echo "::error::Nu am putut identifica aliasul cheii persistente"
+            exit 1
+          fi
+          echo "Alias persistent detectat: $KEY_ALIAS"
           # Override the generated Capacitor debug signing configuration explicitly.
-          cat >> android/app/build.gradle <<'EOF'
+          cat >> android/app/build.gradle <<EOF
 
           android {
               signingConfigs {
                   debug {
                       storeFile rootProject.file("../.github/keys/debug.keystore")
                       storePassword "android"
-                      keyAlias "androiddebugkey"
+                      keyAlias "$KEY_ALIAS"
                       keyPassword "android"
                   }
               }
