@@ -74,7 +74,7 @@ const evaluateLeg=(leg:Leg,result:FixtureResult):Leg['resultStatus']=>{
   const teamMatch=text.match(/(?:goluri echipa|team total)\s+(.+?)(?:\s*[·|]|\s+(?:sub|peste|under|over))/);
   const team=teamMatch?.[1]?.trim();
   const normalized=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const teamGoals=team?(normalized(team).includes(normalized(leg.fixture.home.toLowerCase()))?home:normalized(team).includes(normalized(leg.fixture.away.toLowerCase())?away:undefined):total;
+  const teamGoals=team?(normalized(team).includes(normalized(leg.fixture.home.toLowerCase()))?home:normalized(team).includes(normalized(leg.fixture.away.toLowerCase()))?away:undefined):total;
   if(teamGoals===undefined)return 'unknown';
   if(under)return teamGoals<threshold?'won':'lost';
   return teamGoals>threshold?'won':'lost';
