@@ -24,7 +24,7 @@ const [selectedFixture,setSelectedFixture]=useState<Fixture|null>(null),[matchAn
 const load=async()=>{setLoading(true);setError('');try{const data=await getFixtures(date,apiConfig);setFixtures(data);if(!data.length)setError('Nu există meciuri returnate de furnizor pentru data selectată.');}catch(e){setError(e instanceof Error?e.message:'Nu s-au putut încărca meciurile.');}finally{setLoading(false)}};
 const [tabHistory,setTabHistory]=useState<Tab[]>([]);
 const navigate=(next:Tab)=>{if(next===tab){setMobile(false);return;}window.history.pushState({fotbalPlusTab:next},'',`#${next}`);setTabHistory(history=>[...history,tab]);setTabState(next);setMobile(false);};
-const goBack=()=>{if(tabHistory.length){window.history.back();return;}if(tab!=='overview'){setTabState('overview');setMobile(false);return;}if(Capacitor.isNativePlatform())void CapacitorApp.exitApp();};
+const goBack=()=>{if(tabHistory.length){window.history.back();return;}if(tab!=='overview'){setTabState('overview');setMobile(false);}};
 useEffect(()=>{const onPopState=()=>{setTabHistory(history=>{if(history.length){setTabState(history[history.length-1]);return history.slice(0,-1);}setTabState('overview');return history;});};window.addEventListener('popstate',onPopState);return()=>window.removeEventListener('popstate',onPopState);},[]);
 useEffect(()=>{let listener:{remove:()=>Promise<void>}|undefined;if(Capacitor.isNativePlatform()){CapacitorApp.addListener('backButton',()=>{if(tabHistory.length){window.history.back();}else if(tab!=='overview'){setTabState('overview');}else{void CapacitorApp.exitApp();}}).then(value=>{listener=value;});}return()=>{if(listener)void listener.remove();};},[tab,tabHistory]);
 const [configRevision,setConfigRevision]=useState(0);
