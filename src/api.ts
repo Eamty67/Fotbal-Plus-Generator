@@ -6,7 +6,7 @@ export type MatchAnalysis={statistics:{teamId:number;teamName:string;items:{type
 async function fetchWithTimeout(input:RequestInfo|URL,init:RequestInit={}):Promise<Response>{
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),12000);
- try{return await fetchWithTimeout(input,{...init,signal:controller.signal});}
+ try{return await fetch(input,{...init,signal:controller.signal});}
  catch(error){if(controller.signal.aborted)throw new Error('Furnizorul API nu a răspuns în 12 secunde. Verifică internetul și încearcă din nou.');throw error;}
  finally{clearTimeout(timer);}
 }
