@@ -48,7 +48,7 @@ jobs:
           test -s "$KEYSTORE" || { echo "::error::Cheia de semnare lipsește sau este goală"; exit 1; }
           # Detect the real alias stored in the persistent keystore. Older builds may
           # have used a different alias than Android's default androiddebugkey.
-          KEY_LIST="$(keytool -list -keystore "$KEYSTORE" -storepass android 2>&1)" || {
+          KEY_LIST="$(keytool -list -storetype JKS -keystore "$KEYSTORE" -storepass android 2>&1)" || {
             echo "$KEY_LIST"
             echo "::error::Keystore-ul existent nu poate fi deschis cu parola configurată"
             exit 1
@@ -60,6 +60,7 @@ jobs:
             exit 1
           fi
           echo "Alias persistent detectat: $KEY_ALIAS"
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           # Override the generated Capacitor debug signing configuration explicitly.
           cat >> android/app/build.gradle <<EOF
 
@@ -134,7 +135,7 @@ jobs:
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
           set -euo pipefail
-          EXPECTED="$(keytool -exportcert -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey | openssl x509 -inform DER -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':')"
+          EXPECTED="$(keytool -exportcert -storetype JKS -keystore .github/keys/debug.keystore -storepass android -alias "$KEY_ALIAS" | openssl x509 -inform DER -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':')"
           ACTUAL="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n 1 | tr -d ':')"
           echo "Expected signing certificate: $EXPECTED"
           echo "APK signing certificate:      $ACTUAL"
