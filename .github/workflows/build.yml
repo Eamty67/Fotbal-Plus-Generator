@@ -36,8 +36,22 @@ jobs:
           source, count = re.subn(r'versionName\s+"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count != 1:
               raise SystemExit("Nu am putut actualiza versionName în android/app/build.gradle")
+          # Force every APK to use the repository's persistent signing key.
+          # The Capacitor-generated app/debug.keystore is ephemeral and caused
+          # Build 65 to be signed with a different certificate than Build 64.
+          source, count = re.subn(
+              r'(signingConfigs\\s*\\{\\s*debug\\s*\\{)(.*?)(\\}\\s*\\})',
+              lambda m: m.group(1) + re.sub(
+                  r'storeFile\\s+file\\([^)]*\\)',
+                  'storeFile file("\\${rootProject.projectDir}/../.github/keys/debug.keystore")',
+                  m.group(2)
+              ) + m.group(3),
+              source, count=1, flags=re.S
+          )
+          if count != 1 or 'keys/debug.keystore' not in source:
+              raise SystemExit("Nu am putut fixa semnătura Android pe cheia persistentă")
           gradle.write_text(source)
-          print(f"Android version: 1.0.{number} ({number})")
+          print(f"Android version: 1.0.{number} ({number}); signing key: repository .github/keys/debug.keystore")
           PY
       - run: npx cap sync android
       - name: Install modern Fotbal Plus launcher icon
