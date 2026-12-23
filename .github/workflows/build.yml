@@ -40,7 +40,7 @@ jobs:
           print(f"Android version: 1.0.{number} ({number})")
           PY
       - run: npx cap sync android
-      - name: Install modern Fotbal Plus launcher icon
+      - name: Install 3D Fotbal Plus launcher icon
         run: |
           mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/mipmap-anydpi android/app/src/main/res/drawable android/app/src/main/res/values
           cat > android/app/src/main/res/values/ic_launcher_background.xml <<'EOF'
@@ -48,12 +48,22 @@ jobs:
           EOF
           cat > android/app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:fillColor="#0A2344" android:pathData="M0,0h108v108h-108z"/>
-            <path android:fillColor="#F7FBFF" android:strokeColor="#91B7D9" android:strokeWidth="2" android:pathData="M43,17a25,25 0,1 0,0.1 0z"/>
-            <path android:fillColor="#071A31" android:pathData="M39,28l9,-6 9,6 -3,10 -12,0z M23,42l10,-5 7,8 -4,11 -11,-1z M52,46l10,-5 8,8 -5,11 -11,-1z M34,62l10,-5 9,8 -4,10 -12,0z"/>
-            <path android:fillColor="#19E66B" android:pathData="M12,84h17v-10h9v10h8v-19h10v19h8v-29h10v29h8v-40h10v40h-10z"/>
-            <path android:fillColor="#A6FF35" android:pathData="M17,78L73,22l-1,18 18,-1 8,-8 -1,25 -25,1 0,-12 -48,48z"/>
-            <path android:fillColor="#FFFFFF" android:alpha="0.22" android:pathData="M8,94h92v2h-92z"/>
+            <path android:fillColor="#020916" android:alpha="0.72" android:pathData="M18,88L76,27l20,9 -4,39 -52,20z"/>
+            <path android:fillColor="#102F56" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#174875" android:alpha="0.8" android:pathData="M0,0h108v42L0,88z"/>
+            <path android:fillColor="#071A31" android:pathData="M12,86L77,22l19,8 -4,42 -55,26z"/>
+            <path android:fillColor="#0B2A4D" android:pathData="M13,82L76,20l17,7 -5,38 -54,25z"/>
+            <path android:fillColor="#0C5B42" android:pathData="M12,88h18V75h10v13h9V63h10v25h9V49h10v39h9V35h10v53h-10z"/>
+            <path android:fillColor="#18B85A" android:pathData="M14,84h17V70h10v14h9V58h10v26h9V43h10v41h9V29h10v55h-10z"/>
+            <path android:fillColor="#79F05B" android:pathData="M18,78L73,24l-1,16 17,-1 9,-9 -1,24 -25,1 0,-12 -48,48z"/>
+            <path android:fillColor="#D7FF9B" android:alpha="0.75" android:pathData="M21,75L73,25l-1,9 -49,48z"/>
+            <path android:fillColor="#06152B" android:alpha="0.85" android:pathData="M20,44a27,27 0,1 0,54 0a27,27 0,1 0,-54 0z"/>
+            <path android:fillColor="#D7E8F7" android:pathData="M17,39a25,25 0,1 0,50 0a25,25 0,1 0,-50 0z"/>
+            <path android:fillColor="#FFFFFF" android:alpha="0.95" android:pathData="M20,34a22,22 0,0 1,39 -10a24,24 0,0 0,-33 35a22,22 0,0 1,-6 -25z"/>
+            <path android:fillColor="#152C45" android:pathData="M38,24l8,-5 8,5 -3,9 -10,0z M22,38l9,-4 7,7 -3,10 -10,-1z M52,40l9,-4 6,8 -4,9 -9,-1z M35,56l9,-4 8,7 -4,10 -10,0z M55,61l7,-4 6,5 -3,8 -8,0z"/>
+            <path android:fillColor="#8AAAC4" android:alpha="0.9" android:pathData="M17,39a25,25 0,0 0,49 7a25,25 0,0 1,-48 -1z"/>
+            <path android:fillColor="#FFFFFF" android:alpha="0.55" android:pathData="M28,20a18,18 0,0 1,19 -5a22,22 0,0 0,-19 8z"/>
+            <path android:fillColor="#FFFFFF" android:alpha="0.28" android:pathData="M9,96h90v2h-90z"/>
           </vector>
           EOF
           cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
@@ -63,16 +73,8 @@ jobs:
           </adaptive-icon>
           EOF
           cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-          # Fallback vector icon for Android launchers below API 26; anydpi takes priority over Capacitor's default density PNGs.
-          cat > android/app/src/main/res/mipmap-anydpi/ic_launcher.xml <<'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:fillColor="#06152B" android:pathData="M0,0h108v108h-108z"/>
-            <path android:fillColor="#F7FBFF" android:strokeColor="#91B7D9" android:strokeWidth="2" android:pathData="M43,17a25,25 0,1 0,0.1 0z"/>
-            <path android:fillColor="#071A31" android:pathData="M39,28l9,-6 9,6 -3,10 -12,0z M23,42l10,-5 7,8 -4,11 -11,-1z M52,46l10,-5 8,8 -5,11 -11,-1z M34,62l10,-5 9,8 -4,10 -12,0z"/>
-            <path android:fillColor="#19E66B" android:pathData="M12,84h17v-10h9v10h8v-19h10v19h8v-29h10v29h8v-40h10v40h-10z"/>
-            <path android:fillColor="#A6FF35" android:pathData="M17,78L73,22l-1,18 18,-1 8,-8 -1,25 -25,1 0,-12 -48,48z"/>
-          </vector>
-          EOF
+          # Matching fallback vector for older Android launchers.
+          cp android/app/src/main/res/drawable/ic_launcher_foreground.xml android/app/src/main/res/mipmap-anydpi/ic_launcher.xml
           cp android/app/src/main/res/mipmap-anydpi/ic_launcher.xml android/app/src/main/res/mipmap-anydpi/ic_launcher_round.xml
       - name: Build debug APK (retry Maven rate limits)
         run: |
