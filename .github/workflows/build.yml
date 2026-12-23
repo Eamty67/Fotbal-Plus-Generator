@@ -30,10 +30,10 @@ jobs:
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
-          source, count = re.subn(r'versionCode\\s+\\d+', f'versionCode {number}', source, count=1)
+          source, count = re.subn(r'versionCode\s+\d+', f'versionCode {number}', source, count=1)
           if count != 1:
               raise SystemExit("Nu am putut actualiza versionCode în android/app/build.gradle")
-          source, count = re.subn(r'versionName\\s+"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
+          source, count = re.subn(r'versionName\s+"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count != 1:
               raise SystemExit("Nu am putut actualiza versionName în android/app/build.gradle")
           gradle.write_text(source)
