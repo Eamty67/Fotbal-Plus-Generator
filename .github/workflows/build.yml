@@ -77,7 +77,7 @@ jobs:
       - name: Verify stable signing key before build
         run: |
           test -s .github/keys/debug.keystore
-          keytool -list -rfc -keystore .github/keys/debug.keystore -storepass android | openssl x509 -noout -fingerprint -sha256
+          keytool -list -keystore .github/keys/debug.keystore -storepass android
       - name: Build debug APK (retry Maven rate limits)
         run: |
           cd android
@@ -93,8 +93,8 @@ jobs:
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
           APK_CERT=$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
-          KEY_CERT=$(keytool -list -rfc -keystore "$HOME/.android/debug.keystore" -storepass android | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//' | tr -d ':')
-          APK_CERT=$(printf '%s' "$APK_CERT" | tr -d ':')
+          KEY_CERT=$(keytool -exportcert -alias androiddebugkey -keystore "$HOME/.android/debug.keystore" -storepass android | sha256sum | awk '{print toupper($1)}')
+          APK_CERT=$(printf '%s' "$APK_CERT" | tr -d ':' | tr '[:lower:]' '[:upper:]')
           test -n "$APK_CERT" && test "$APK_CERT" = "$KEY_CERT"
           echo "APK signing certificate matches the persistent key: $APK_CERT"
           "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "package: name='com.fotbalplus.generator' versionCode='${{ github.run_number }}'"
