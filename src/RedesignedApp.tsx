@@ -57,27 +57,38 @@ function App(){
  }
  async function generateAutomaticTickets(){
   const candidates=fixtures.filter(f=>!['FT','AET','PEN','CANC','PST','ABD','AWD','WO','LIVE'].includes(String(f.status).toUpperCase())&&(Object.keys(f.odds||{}).length>0||(!!config.apiFootball&&!!f.providerFixtureId&&!!f.homeId&&!!f.awayId)));
-  if(candidates.length<15){setGeneratorMessage('Sunt '+candidates.length+' meciuri viitoare cu cote reale sau analizabile în lista încărcată. Pentru biletul cerut sunt necesare 15. Apasă Actualizează sau alege o dată cu cel puțin 15 meciuri cotate.');return;}
-  setGenerating(true);setGeneratorMessage('Analizez toate cotele reale disponibile. Nu există cotă minimă sau maximă impusă; aleg selecția cu cea mai mare probabilitate disponibilă.');
+  if(candidates.length<15){setGeneratorMessage('În ziua selectată sunt doar '+candidates.length+' meciuri analizabile. Sunt necesare 15 meciuri distincte. Alege o altă dată sau actualizează datele API.');return;}
+  setGenerating(true);setGeneratorMessage('Scanez piețele tuturor meciurilor și compar selecțiile din fiecare piață și bookmaker. Folosesc numai cote reale.');
   try{
    const analyses=new Map<number,MatchAnalysis>();let cursor=0;
-   const eligible=candidates.filter(f=>config.apiFootball&&f.providerFixtureId&&f.homeId&&f.awayId);
+   const eligible=candidates.filter(f=>!!config.apiFootball&&!!f.providerFixtureId&&!!f.homeId&&!!f.awayId);
    const workers=Array.from({length:Math.min(3,eligible.length)},async()=>{while(cursor<eligible.length){const fixture=eligible[cursor++];try{analyses.set(fixture.id,await getFixtureAnalysis(fixture,config.apiFootball))}catch(e){console.warn('Analiză indisponibilă:',fixture.home,fixture.away,e)}}});
    await Promise.all(workers);
    const best:AutoLeg[]=[];
    for(const fixture of candidates){
     const analysis=analyses.get(fixture.id);
-    const valid=analysis?.markets.filter(m=>Number.isFinite(m.odd)&&m.odd>1)||[];
-    const scored=valid.map(m=>({m,p:probabilityFor(analysis!.markets,m)??(100/m.odd)})).filter(x=>x.p>0).sort((a,b)=>b.p-a.p);
-    if(scored.length){const top=scored[0];best.push({fixture,market:top.m.market,selection:top.m.selection,bookmaker:top.m.bookmaker,odd:top.m.odd,probability:top.p});continue;}
-    const raw=Object.entries(fixture.odds||{}).map(([label,odd])=>({label,odd:Number(odd)})).filter(x=>Number.isFinite(x.odd)&&x.odd>1).sort((a,b)=>a.odd-b.odd);
-    if(raw.length){const top=raw[0];const parts=top.label.match(/^(.*)\s+\[([^\]]+)\]$/);best.push({fixture,market:parts?parts[1]:top.label,selection:'Selecția disponibilă',bookmaker:parts?parts[2]:fixture.source,odd:top.odd,probability:100/top.odd});}
+    const rows:{bookmaker:string;market:string;selection:string;odd:number}[]=[...(analysis?.markets||[])];
+    for(const [label,value] of Object.entries(fixture.odds||{})){
+     const odd=Number(value);if(!Number.isFinite(odd)||odd<=1)continue;
+     const match=label.match(/^(.*?)\s*·\s*(.*?)\s*\[([^\]]+)\]$/);
+     rows.push({market:match?.[1]?.trim()||label,selection:match?.[2]?.trim()||'Selecție disponibilă',bookmaker:match?.[3]?.trim()||fixture.source,odd});
+    }
+    const unique=new Map<string,typeof rows[number]>();
+    for(const row of rows)if(Number.isFinite(row.odd)&&row.odd>1){const key=[row.bookmaker,row.market,row.selection,row.odd].join('|');if(!unique.has(key))unique.set(key,row);}
+    const all=[...unique.values()];
+    const scored=all.map(m=>{
+      const group=all.filter(x=>x.bookmaker===m.bookmaker&&x.market===m.market);
+      const implied=group.reduce((sum,x)=>sum+1/x.odd,0);
+      const probability=group.length>1?(100/m.odd)/implied*100:100/m.odd;
+      return {...m,probability};
+    }).filter(x=>Number.isFinite(x.probability)&&x.probability>0&&x.probability<=100).sort((a,b)=>b.probability-a.probability);
+    if(scored.length){const top=scored[0];best.push({fixture,market:top.market,selection:top.selection,bookmaker:top.bookmaker,odd:top.odd,probability:top.probability});}
    }
-   if(best.length<15)throw new Error('Am găsit cote reale pentru doar '+best.length+' meciuri distincte. Nu inventez cote și nu completez artificial biletul. Testează furnizorii și actualizează lista.');
+   if(best.length<15)throw new Error('Am analizat '+candidates.length+' meciuri și am găsit cote utilizabile pentru '+best.length+' meciuri distincte. Nu completez biletul cu cote inventate. Verifică dacă furnizorii returnează cote pentru cel puțin 15 partide.');
    const selected=best.sort((a,b)=>(b.probability??0)-(a.probability??0)).slice(0,15),product=selected.reduce((v,x)=>v*x.odd,1);
    const ticket:AutoTicket={id:String(Date.now()),createdAt:new Date().toISOString(),legs:selected,totalOdds:product};
-   setAutoTickets([ticket]);
-   setGeneratorMessage('Bilet generat cu 15 meciuri distincte. Cota totală calculată: '+product.toFixed(2)+'. Nu s-a impus nicio limită de cotă. Pentru piețele complete se folosește probabilitatea fără marjă; unde furnizorul trimite o singură selecție, clasamentul folosește probabilitatea implicită 1/cotă.');
+   setAutoTickets(old=>[ticket,...old].slice(0,20));
+   setGeneratorMessage('Bilet generat: 15 meciuri distincte, din '+candidates.length+' meciuri scanate. Cota totală: '+product.toFixed(2)+'. Selecțiile sunt ordonate după probabilitatea de piață calculată din cotele furnizate.');
   }catch(e){setGeneratorMessage(e instanceof Error?e.message:'Generatorul nu a putut construi biletul.')}
   finally{setGenerating(false)}
  }
