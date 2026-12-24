@@ -44,6 +44,8 @@ jobs:
       - run: npx cap sync android
       - name: Install 3D Fotbal Plus launcher icon
         run: |
+          # Remove Capacitor density PNGs so Android cannot keep selecting its old default icon.
+          find android/app/src/main/res -maxdepth 1 -type d -name 'mipmap-*' ! -name 'mipmap-anydpi' ! -name 'mipmap-anydpi-v26' -exec rm -rf {} +
           mkdir -p android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/mipmap-anydpi android/app/src/main/res/drawable android/app/src/main/res/values
           cat > android/app/src/main/res/values/ic_launcher_background.xml <<'EOF'
           <resources><color name="ic_launcher_background">#06152B</color></resources>
