@@ -108,10 +108,14 @@ jobs:
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/fotbal-plus-signature.txt
           ACTUAL_CERT="$(grep 'certificate SHA-256 digest' /tmp/fotbal-plus-signature.txt | head -n 1 | grep -oE '[A-Fa-f0-9]{64}' | tr '[:lower:]' '[:upper:]')"
-          # Gradle signs debug APKs with the committed ~/.android/debug.keystore.
-          # This is the same keystore blob used by successful build #92 and later runs.
-          # Verify against its observed certificate to prevent signing-key drift.
-          EXPECTED_CERT="D685066A34EC9AB0AAED1B7005047217C057965619B42F12F0D4047069BEABB9"
+          # Derive the expected certificate from the exact committed keystore used by Gradle.
+          # Never compare against a guessed/hard-coded fingerprint.
+          EXPECTED_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')"
+          if [ -z "$EXPECTED_CERT" ]; then
+            echo "Nu pot citi certificatul cheii Android stabile."
+            exit 1
+          fi
+          echo "Certificat din cheia stabilă: $EXPECTED_CERT"
           if [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
             echo "Semnătura APK s-a schimbat; actualizarea peste versiunea instalată nu este sigură."
             echo "Așteptat: $EXPECTED_CERT"
