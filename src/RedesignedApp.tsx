@@ -69,7 +69,7 @@ function App(){
     if(raw.length){const top=raw[0];const parts=top.label.match(/^(.*)\s+\[([^\]]+)\]$/);best.push({fixture,market:parts?parts[1]:top.label,selection:'Selecția disponibilă',bookmaker:parts?parts[2]:fixture.source,odd:top.odd,probability:100/top.odd});}
    }
    if(best.length<15)throw new Error('Am găsit cote reale pentru doar '+best.length+' meciuri distincte. Nu inventez cote și nu completez artificial biletul. Testează furnizorii și actualizează lista.');
-   const selected=best.sort((a,b)=>b.probability-a.probability).slice(0,15),product=selected.reduce((v,x)=>v*x.odd,1);
+   const selected=best.sort((a,b)=>(b.probability??0)-(a.probability??0)).slice(0,15),product=selected.reduce((v,x)=>v*x.odd,1);
    const ticket:AutoTicket={id:String(Date.now()),createdAt:new Date().toISOString(),legs:selected,totalOdds:product};
    setAutoTickets([ticket]);
    setGeneratorMessage('Bilet generat cu 15 meciuri distincte. Cota totală calculată: '+product.toFixed(2)+'. Nu s-a impus nicio limită de cotă. Pentru piețele complete se folosește probabilitatea fără marjă; unde furnizorul trimite o singură selecție, clasamentul folosește probabilitatea implicită 1/cotă.');
