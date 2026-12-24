@@ -64,6 +64,15 @@ jobs:
             <path android:fillColor="#8AAAC4" android:alpha="0.9" android:pathData="M17,39a25,25 0,0 0,49 7a25,25 0,0 1,-48 -1z"/>
             <path android:fillColor="#FFFFFF" android:alpha="0.55" android:pathData="M28,20a18,18 0,0 1,19 -5a22,22 0,0 0,-19 8z"/>
             <path android:fillColor="#FFFFFF" android:alpha="0.28" android:pathData="M9,96h90v2h-90z"/>
+            <path android:fillColor="#D9F3FF" android:pathData="M68,12a17,15 0,1 0,34 0a17,15 0,1 0,-34 0z"/>
+            <path android:fillColor="#071A31" android:pathData="M72,12a13,11 0,1 0,26 0a13,11 0,1 0,-26 0z"/>
+            <path android:fillColor="#00D9FF" android:pathData="M77,10a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z M88,10a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z"/>
+            <path android:fillColor="#B9DDF4" android:pathData="M74,27h23v18h-23z M70,30l-8,8 5,6 9,-7z M96,30l8,7 -5,7 -8,-6z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M79,29h14v4h-14z M80,38h12v3h-12z"/>
+            <path android:fillColor="#00BFFF" android:pathData="M67,17l-7,8 3,3 9,-7z M98,18l8,6 -3,4 -9,-5z"/>
+            <path android:fillColor="#F4FAFF" android:pathData="M80,25l6,-4 6,4 -2,5h-8z"/>
+            <path android:fillColor="#FFD23F" android:pathData="M99,34l5,-7 3,2 -2,8 3,3 -4,4 -7,-5z"/>
+            <path android:fillColor="#00C8FF" android:alpha="0.85" android:pathData="M13,62c16,9 29,10 43,3l3,5c-17,11 -33,10 -50,1z"/>
           </vector>
           EOF
           cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
