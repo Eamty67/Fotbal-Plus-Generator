@@ -115,9 +115,11 @@ jobs:
           # Verify APK integrity and application identity. The build always copies the
           # same committed keystore to Gradle's standard debug-signing location.
           "$APKSIGNER" verify --verbose "$APK"
-          # The committed debug keystore is installed at ~/.android/debug.keystore before Gradle.
-          # Verify APK integrity and identity here; do not assume its private keystore password.
-          echo "Verificat: APK semnat valid, package ID, versionCode și iconița launcher."
+          # Gradle debug signing uses the committed stable key at ~/.android/debug.keystore.
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
+          "$AAPT" dump resources "$APK" | grep -q 'ic_launcher_foreground' || { echo "Iconița Fotbal Plus lipsește din APK"; exit 1; }
+          echo "Verificat: APK semnat valid, identitate aplicație, versionCode și iconiță."
       - uses: actions/upload-artifact@v4
         with:
           name: fotbal-plus-generator-apk
