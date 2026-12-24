@@ -29,15 +29,17 @@ jobs:
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
           echo "Cheia persistentă a fost copiată în locația Android."
           KEYSTORE_TYPE=""
-          for candidate in JKS PKCS12; do
-            if keytool -list -keystore "$HOME/.android/debug.keystore" -storetype "$candidate" -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+          KEY_ALIAS=""
+          for candidate in PKCS12 JKS; do
+            if keytool -list -keystore "$HOME/.android/debug.keystore" -storetype "$candidate" -storepass android >/tmp/keystore-list.txt 2>/dev/null; then
               KEYSTORE_TYPE="$candidate"
+              KEY_ALIAS="$(sed -n 's/^Your keystore contains [0-9][0-9]* entries$/FOUND/p' /tmp/keystore-list.txt >/dev/null; keytool -list -v -keystore "$HOME/.android/debug.keystore" -storetype "$candidate" -storepass android 2>/dev/null | sed -n 's/^Alias name: //p' | head -n 1)"
               break
             fi
           done
-          test -n "$KEYSTORE_TYPE" || { echo "Cheia persistentă nu poate fi deschisă cu parola/aliasul configurat"; exit 1; }
-          echo "Cheie validată; format detectat: $KEYSTORE_TYPE"
-          export KEYSTORE_TYPE
+          test -n "$KEYSTORE_TYPE" && test -n "$KEY_ALIAS" || { echo "Keystore-ul persistent nu poate fi deschis cu parola standard Android; nu a fost înlocuit."; exit 1; }
+          echo "Keystore validat; format și alias detectate automat."
+          export KEYSTORE_TYPE KEY_ALIAS
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -47,12 +49,12 @@ jobs:
           android_open = re.search(r'android\s*\{', source)
           if not android_open:
               raise SystemExit("Nu am găsit blocul android în build.gradle")
-          signing = """\n    signingConfigs {
+          signing = f"""\n    signingConfigs {
               debug {
                   storeFile file(System.getenv("HOME") + "/.android/debug.keystore")
                   storeType "{os.environ['KEYSTORE_TYPE']}"
                   storePassword "android"
-                  keyAlias "androiddebugkey"
+                  keyAlias "{os.environ['KEY_ALIAS']}"
                   keyPassword "android"
               }
           }
