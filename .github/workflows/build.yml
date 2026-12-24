@@ -28,10 +28,10 @@ jobs:
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
           echo "Keystore-ul stabil a fost copiat."
-          # Android's standard debug keystore uses this fixed alias.
-          KEY_ALIAS="androiddebugkey"
-          keytool -list -keystore .github/keys/debug.keystore -storepass android -alias "$KEY_ALIAS" >/dev/null 2>&1 || { echo "Cheia stabilă nu conține aliasul androiddebugkey sau parola android"; exit 1; }
-          echo "Alias keystore stabil verificat: $KEY_ALIAS"
+          # Detect the alias stored in the committed keystore; do not assume Android's default alias.
+          KEY_ALIAS="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android 2>/dev/null | awk -F': ' '/^Alias name:/{print $2; exit}')"
+          test -n "$KEY_ALIAS" || { echo "Cheia stabilă nu poate fi deschisă cu parola configurată sau nu conține alias."; exit 1; }
+          echo "Alias keystore stabil detectat și verificat."
           export KEY_ALIAS
           python3 - <<'PY'
           import os
@@ -145,7 +145,8 @@ jobs:
           # Verify APK integrity and application identity. The build always copies the
           # same committed keystore to Gradle's standard debug-signing location.
           "$APKSIGNER" verify --verbose "$APK"
-          EXPECTED_CERT="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey 2>&1 | awk -F": " '/SHA256:/{gsub(":", "", $2); print tolower($2); exit}')"
+          KEY_ALIAS="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android 2>/dev/null | awk -F': ' '/^Alias name:/{print $2; exit}')"
+          EXPECTED_CERT="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android -alias "$KEY_ALIAS" 2>&1 | awk -F": " '/SHA256:/{gsub(":", "", $2); print tolower($2); exit}')"
           ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print tolower($2)}' | tr -d '[:space:]')"
           test -n "$EXPECTED_CERT" && test "$EXPECTED_CERT" = "$ACTUAL_CERT" || {
             echo "EROARE: APK-ul nu este semnat cu cheia stabilă din repository."
