@@ -34,18 +34,18 @@ jobs:
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
-          source, count = re.subn(r'versionCode\\s*=?\\s*\\d+', f'versionCode {number}', source, count=1)
+          source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\\s*\\{', source)
+              match = re.search(r'defaultConfig\s*\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionCode")
-              source = source[:match.end()] + f'\\\\n        versionCode {number}' + source[match.end():]
-          source, count = re.subn(r'versionName\\s*=?\\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
+              source = source[:match.end()] + f'\\n        versionCode {number}' + source[match.end():]
+          source, count = re.subn(r'versionName\s*=?\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\\s*\\{', source)
+              match = re.search(r'defaultConfig\s*\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
-              source = source[:match.end()] + f'\\\\n        versionName "1.0.{number}"' + source[match.end():]
+              source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number})")
           PY
