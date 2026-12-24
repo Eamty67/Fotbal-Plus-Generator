@@ -29,31 +29,6 @@ jobs:
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
           echo "Cheia stabilă a fost instalată în locația standard Android; Gradle folosește semnarea debug implicită."
           python3 - <<'PY'
-          import os
-          from pathlib import Path
-          p = Path("android/app/build.gradle")
-          s = p.read_text()
-          needle = "    buildTypes {"
-          if needle not in s:
-              raise SystemExit("Nu am găsit blocul buildTypes în android/app/build.gradle")
-          signing = f'''    signingConfigs {{
-                  stable {{
-                      storeFile file("../../.github/keys/debug.keystore")
-                      storePassword "android"
-                      keyAlias "{os.environ["KEY_ALIAS"]}"
-                      keyPassword "android"
-                  }}
-              }}
-              buildTypes {{
-                  debug {{
-                      signingConfig signingConfigs.stable
-                  }}
-          '''
-          s = s.replace(needle, signing, 1)
-          p.write_text(s)
-          PY
-          echo "Gradle configurat explicit cu cheia stabilă."
-          python3 - <<'PY'
           import os, re
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
