@@ -78,7 +78,8 @@ const makeTicket=()=>{
  setSavedTickets(old=>{const updated=[...built,...old];localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});
  setGeneratorMessage('Au fost generate '+built.length+' bilete din cote reale. Fiecare are '+built[0].legs.length+'–30 selecții și cotă totală între 50 și 150.');
  navigate('tickets');
-}const openMatch=async(f:Fixture)=>{setSelectedFixture(f);setMatchAnalysis(null);setAnalysisError('');navigate('match-detail');setAnalysisLoading(true);try{const result=await getFixtureAnalysis(f,apiConfig.apiFootball);setMatchAnalysis(result);}catch(e){setAnalysisError(e instanceof Error?e.message:'Nu s-au putut încărca datele meciului.');}finally{setAnalysisLoading(false)}};
+};
+const openMatch=async(f:Fixture)=>{setSelectedFixture(f);setMatchAnalysis(null);setAnalysisError('');navigate('match-detail');setAnalysisLoading(true);try{const result=await getFixtureAnalysis(f,apiConfig.apiFootball);setMatchAnalysis(result);}catch(e){setAnalysisError(e instanceof Error?e.message:'Nu s-au putut încărca datele meciului.');}finally{setAnalysisLoading(false)}};
 const addManualPick=(market:string,odd:number)=>{if(!selectedFixture)return;setManualPicks(old=>old.some(x=>x.fixture.id===selectedFixture.id&&x.market===market)?old:[...old,{fixture:selectedFixture,market,odd}]);};
 const saveManualTicket=()=>{if(!manualPicks.length)return;const next:SavedTicket={id:Date.now().toString(),createdAt:new Date().toISOString(),legs:manualPicks,status:'pending'};setSavedTickets(old=>{const updated=[next,...old];localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});setManualPicks([]);navigate('tickets')};
 const setTicketStatus=(id:string,status:SavedTicket['status'])=>setSavedTickets(old=>{const updated=old.map(t=>t.id===id?{...t,status}:t);localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});
