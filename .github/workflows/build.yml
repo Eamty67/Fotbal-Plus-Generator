@@ -108,7 +108,7 @@ jobs:
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/fotbal-plus-signature.txt
           ACTUAL_CERT="$(grep 'certificate SHA-256 digest' /tmp/fotbal-plus-signature.txt | head -n 1 | grep -oE '[A-Fa-f0-9]{64}' | tr '[:lower:]' '[:upper:]')"
-          EXPECTED_CERT="182FD9BC52BEA1DD9B832598908DAF07CC4FB8D55835B6FE0DDA14673B85573D"
+          EXPECTED_CERT="C41F92A3594B3913CECD9C7224C8804B3114C4D7391240AAA13E7974E5C54E86"
           if [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
             echo "Semnătura APK nu corespunde versiunii instalate. Actualizare fără dezinstalare nesigură."
             echo "Așteptat: $EXPECTED_CERT"
