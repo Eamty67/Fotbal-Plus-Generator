@@ -49,17 +49,7 @@ jobs:
           android_open = re.search(r'android\s*\{', source)
           if not android_open:
               raise SystemExit("Nu am găsit blocul android în build.gradle")
-          signing = f"""\n    signingConfigs {
-              debug {
-                  storeFile file(System.getenv("HOME") + "/.android/debug.keystore")
-                  storeType "{os.environ['KEYSTORE_TYPE']}"
-                  storePassword "android"
-                  keyAlias "{os.environ['KEY_ALIAS']}"
-                  keyPassword "android"
-              }
-          }
-          """
-          if not re.search(r'signingConfigs\s*\{', source):
+          signing = """\n    signingConfigs {{\n              debug {{\n                  storeFile file(System.getenv("HOME") + "/.android/debug.keystore")\n                  storeType "{keystore_type}"\n                  storePassword "android"\n                  keyAlias "{key_alias}"\n                  keyPassword "android"\n              }}\n          }}\n          """.format(keystore_type=os.environ["KEYSTORE_TYPE"], key_alias=os.environ["KEY_ALIAS"])          if not re.search(r'signingConfigs\s*\{', source):
               pos = android_open.end()
               source = source[:pos] + signing + source[pos:]
           build_types = re.search(r'buildTypes\s*\{', source)
