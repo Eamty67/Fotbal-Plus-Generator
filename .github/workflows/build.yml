@@ -64,10 +64,15 @@ jobs:
           build_types = re.search(r'buildTypes\s*\{', source)
           debug = re.search(r'\bdebug\s*\{', source[build_types.end():])
           if not debug:
-              raise SystemExit("Nu am găsit varianta debug pentru semnare")
-          debug_pos = build_types.end() + debug.end()
-          if "signingConfig signingConfigs.stableDebug" not in source:
-              source = source[:debug_pos] + "\n            signingConfig signingConfigs.stableDebug" + source[debug_pos:]
+              source = source[:build_types.end()] + """
+                  debug {
+                      signingConfig signingConfigs.stableDebug
+                  }
+              """ + source[build_types.end():]
+          else:
+              debug_pos = build_types.end() + debug.end()
+              if "signingConfig signingConfigs.stableDebug" not in source:
+                  source = source[:debug_pos] + "\n            signingConfig signingConfigs.stableDebug" + source[debug_pos:]
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number}); semnare explicită cu cheia stabilă")
           PY
