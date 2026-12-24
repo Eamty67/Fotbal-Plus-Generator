@@ -27,12 +27,35 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          echo "Cheia stabilă a fost instalată în locația standard Android; Gradle folosește semnarea debug implicită."
+          echo "Cheia persistentă a fost copiată în locația Android."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
+          # Force Gradle's debug variant to use the committed keystore explicitly.
+          android_open = re.search(r'android\\s*\\{', source)
+          if not android_open:
+              raise SystemExit("Nu am găsit blocul android în build.gradle")
+          signing = """\\n    signingConfigs {
+              debug {
+                  storeFile file(System.getenv("HOME") + "/.android/debug.keystore")
+                  storePassword "android"
+                  keyAlias "androiddebugkey"
+                  keyPassword "android"
+              }
+          }
+          """
+          if not re.search(r'signingConfigs\\s*\\{', source):
+              pos = android_open.end()
+              source = source[:pos] + signing + source[pos:]
+          build_types = re.search(r'buildTypes\\s*\\{', source)
+          if not build_types:
+              raise SystemExit("Nu am găsit buildTypes în build.gradle")
+          # Ensure the debug APK explicitly selects the persistent signing config.
+          block_start = build_types.end()
+          if not re.search(r'debug\\s*\\{', source[block_start:]):
+              source = source[:block_start] + '\\n        debug { signingConfig signingConfigs.debug }' + source[block_start:]
           number = int(os.environ["BUILD_NUMBER"])
           source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
           if count == 0:
@@ -90,11 +113,12 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$APKSIGNER" || { echo "apksigner nu a fost găsit"; exit 1; }
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
-          # Verify APK integrity and application identity. The build always copies the
-          # same committed keystore to Gradle's standard debug-signing location.
+          # Verify APK signature and prove it matches the persistent committed key.
           "$APKSIGNER" verify --verbose "$APK"
-          # Gradle debug signing uses the committed stable key at ~/.android/debug.keystore.
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          EXPECTED_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}')"
+          ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}')"
+          test -n "$EXPECTED_CERT" && test "$EXPECTED_CERT" = "$ACTUAL_CERT" || { echo "EROARE: APK semnat cu alt certificat decât cheia persistentă. Așteptat=$EXPECTED_CERT APK=$ACTUAL_CERT"; exit 1; }
+          echo "Certificat verificat identic cu cheia persistentă: $ACTUAL_CERT"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           "$AAPT" dump resources "$APK" | grep -q 'ic_launcher_foreground' || { echo "Iconița Fotbal Plus lipsește din APK"; exit 1; }
           echo "Verificat: APK semnat valid, identitate aplicație, versionCode și iconiță."
