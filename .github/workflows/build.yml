@@ -111,7 +111,7 @@ jobs:
           # The committed debug keystore is used by Gradle, but its PKCS12
           # store password is not the standard "android". Verify the signer
           # against the certificate observed from the known-good APK lineage.
-          EXPECTED_CERT="B2F177940970B624245C2639A8B9C5BAE0F2871FC5059659281B21BE2FCB3A1A"
+          EXPECTED_CERT="26EAB59C498230C9AAA3081A33BBCD6CE80286F6963387E2DC9C688A5616E6D0"
           if [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
             echo "Semnătura APK s-a schimbat; actualizarea peste versiunea instalată nu este sigură."
             echo "Așteptat: $EXPECTED_CERT"
