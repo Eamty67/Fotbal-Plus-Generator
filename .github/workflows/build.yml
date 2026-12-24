@@ -27,12 +27,7 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          echo "Keystore-ul stabil a fost copiat."
-          # Detect the alias stored in the committed keystore; do not assume Android's default alias.
-          KEY_ALIAS="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android 2>/dev/null | awk -F': ' '/^Alias name:/{print $2; exit}')"
-          test -n "$KEY_ALIAS" || { echo "Cheia stabilă nu poate fi deschisă cu parola configurată sau nu conține alias."; exit 1; }
-          echo "Alias keystore stabil detectat și verificat."
-          export KEY_ALIAS
+          echo "Cheia stabilă a fost instalată în locația standard Android; Gradle va folosi semnarea debug implicită."
           python3 - <<'PY'
           import os
           from pathlib import Path
