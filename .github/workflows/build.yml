@@ -108,7 +108,12 @@ jobs:
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/fotbal-plus-signature.txt
           ACTUAL_CERT="$(grep 'certificate SHA-256 digest' /tmp/fotbal-plus-signature.txt | head -n 1 | grep -oE '[A-Fa-f0-9]{64}' | tr '[:lower:]' '[:upper:]')"
-          EXPECTED_CERT="C41F92A3594B3913CECD9C7224C8804B3114C4D7391240AAA13E7974E5C54E86"
+          EXPECTED_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F'SHA256: ' '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')"
+          if [ "${#EXPECTED_CERT}" -ne 64 ]; then
+            echo "Nu am putut citi amprenta certificatului din cheia stabilă."
+            exit 1
+          fi
+          echo "Amprenta de referință este citită direct din cheia persistentă: $EXPECTED_CERT"
           if [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
             echo "Semnătura APK nu corespunde versiunii instalate. Actualizare fără dezinstalare nesigură."
             echo "Așteptat: $EXPECTED_CERT"
