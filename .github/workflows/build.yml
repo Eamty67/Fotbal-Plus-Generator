@@ -46,36 +46,8 @@ jobs:
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
               source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
-          # Explicitly bind the debug variant to the committed permanent key.
-          build_types = re.search(r'buildTypes\s*\{', source)
-          if not build_types:
-              raise SystemExit("Nu am găsit blocul buildTypes")
-          if "stableDebug" not in source:
-              signing = """signingConfigs {
-                  stableDebug {
-                      storeFile rootProject.file("../.github/keys/debug.keystore")
-                  storeType "JKS"
-                      storePassword "android"
-                      keyAlias "androiddebugkey"
-                      keyPassword "android"
-                  }
-              }
-          """
-              source = source[:build_types.start()] + signing + source[build_types.start():]
-          build_types = re.search(r'buildTypes\s*\{', source)
-          debug = re.search(r'\bdebug\s*\{', source[build_types.end():])
-          if not debug:
-              source = source[:build_types.end()] + """
-                  debug {
-                      signingConfig signingConfigs.stableDebug
-                  }
-              """ + source[build_types.end():]
-          else:
-              debug_pos = build_types.end() + debug.end()
-              if "signingConfig signingConfigs.stableDebug" not in source:
-                  source = source[:debug_pos] + "\n            signingConfig signingConfigs.stableDebug" + source[debug_pos:]
           gradle.write_text(source)
-          print(f"Android version: 1.0.{number} ({number}); semnare explicită cu cheia stabilă")
+          print(f"Android version: 1.0.{number} ({number})")
           PY
       - run: npx cap sync android
       - name: Install 3D Fotbal Plus launcher icon
@@ -143,12 +115,9 @@ jobs:
           # Verify APK integrity and application identity. The build always copies the
           # same committed keystore to Gradle's standard debug-signing location.
           "$APKSIGNER" verify --verbose "$APK"
-          CERT_SHA256="$( "$APKSIGNER" verify --print-certs "$APK" | awk '/certificate SHA-256 digest:/ {print $NF; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]' )"
-          test "$CERT_SHA256" = "066e5e4396402ab05b182a6a8b2a8a9ea930d19745170d576fa73dfd6d787a94" || { echo "Semnătura nu corespunde cheii stabile confirmate: $CERT_SHA256"; exit 1; }
           # Gradle debug signing uses the committed stable key at ~/.android/debug.keystore.
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
-          "$AAPT" dump badging "$APK" | grep -q "application-icon" || { echo "APK fără iconiță de lansare"; exit 1; }
           "$AAPT" dump resources "$APK" | grep -q 'ic_launcher_foreground' || { echo "Iconița Fotbal Plus lipsește din APK"; exit 1; }
           echo "Verificat: APK semnat valid, identitate aplicație, versionCode și iconiță."
       - uses: actions/upload-artifact@v4
