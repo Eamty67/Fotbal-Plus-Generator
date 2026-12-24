@@ -115,9 +115,12 @@ jobs:
           # Verify APK integrity and application identity. The build always copies the
           # same committed keystore to Gradle's standard debug-signing location.
           "$APKSIGNER" verify --verbose "$APK"
+          CERT_SHA256="$( "$APKSIGNER" verify --print-certs "$APK" | awk '/certificate SHA-256 digest:/ {print $NF; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]' )"
+          test "$CERT_SHA256" = "066e5e4396402ab05b182a6a8b2a8a9ea930d19745170d576fa73dfd6d787a94" || { echo "Semnătura nu corespunde cheii stabile confirmate: $CERT_SHA256"; exit 1; }
           # Gradle debug signing uses the committed stable key at ~/.android/debug.keystore.
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
+          "$AAPT" dump badging "$APK" | grep -q "application-icon" || { echo "APK fără iconiță de lansare"; exit 1; }
           "$AAPT" dump resources "$APK" | grep -q 'ic_launcher_foreground' || { echo "Iconița Fotbal Plus lipsește din APK"; exit 1; }
           echo "Verificat: APK semnat valid, identitate aplicație, versionCode și iconiță."
       - uses: actions/upload-artifact@v4
