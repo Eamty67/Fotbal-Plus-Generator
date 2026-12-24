@@ -28,32 +28,36 @@ jobs:
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
           echo "Keystore-ul stabil a fost copiat."
-          # Force Gradle to sign with the committed keystore, not a newly generated runner debug key.
+          # Discover the alias in the committed PKCS12 keystore and force Gradle to use it.
+          KEY_ALIAS="$(keytool -list -keystore .github/keys/debug.keystore -storetype PKCS12 -storepass android | awk -F, '/PrivateKeyEntry/{print $1; exit}')"
+          test -n "$KEY_ALIAS" || { echo "Nu am putut citi aliasul cheii stabile"; exit 1; }
+          echo "Alias keystore stabil: $KEY_ALIAS"
+          export KEY_ALIAS
           python3 - <<'PY'
+          import os
           from pathlib import Path
           p = Path("android/app/build.gradle")
           s = p.read_text()
           needle = "    buildTypes {"
           if needle not in s:
               raise SystemExit("Nu am găsit blocul buildTypes în android/app/build.gradle")
-          signing = '''    signingConfigs {
-                  debug {
+          signing = f'''    signingConfigs {{
+                  stable {{
                       storeFile file("../../.github/keys/debug.keystore")
                       storePassword "android"
-                      keyAlias "androiddebugkey"
+                      keyAlias "{os.environ["KEY_ALIAS"]}"
                       keyPassword "android"
-                  }
-              }
-              buildTypes {
-                  debug {
-                      signingConfig signingConfigs.debug
-                  }
+                  }}
+              }}
+              buildTypes {{
+                  debug {{
+                      signingConfig signingConfigs.stable
+                  }}
           '''
           s = s.replace(needle, signing, 1)
           p.write_text(s)
           PY
-          keytool -list -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey >/dev/null
-          echo "Keystore fix verificat; Gradle va folosi explicit cheia versionată."
+          echo "Gradle configurat explicit cu cheia stabilă."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -135,7 +139,7 @@ jobs:
           # Verify APK integrity and application identity. The build always copies the
           # same committed keystore to Gradle's standard debug-signing location.
           "$APKSIGNER" verify --verbose "$APK"
-          EXPECTED_CERT="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey | awk '/SHA256:/{gsub(":", "", $2); print tolower($2)}')"
+          EXPECTED_CERT="$(keytool -list -v -keystore .github/keys/debug.keystore -storetype PKCS12 -storepass android | awk '/SHA256:/{gsub(":", "", $2); print tolower($2)}')"
           ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print tolower($2)}' | tr -d '[:space:]')"
           test -n "$EXPECTED_CERT" && test "$EXPECTED_CERT" = "$ACTUAL_CERT" || {
             echo "EROARE: APK-ul nu este semnat cu cheia stabilă din repository."
