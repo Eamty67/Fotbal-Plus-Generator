@@ -28,8 +28,16 @@ jobs:
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
           echo "Cheia persistentă a fost copiată în locația Android."
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storetype PKCS12 -storepass android -alias androiddebugkey >/dev/null
-          echo "Cheia PKCS12 și aliasul androiddebugkey au fost validate."
+          KEYSTORE_TYPE=""
+          for candidate in JKS PKCS12; do
+            if keytool -list -keystore "$HOME/.android/debug.keystore" -storetype "$candidate" -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+              KEYSTORE_TYPE="$candidate"
+              break
+            fi
+          done
+          test -n "$KEYSTORE_TYPE" || { echo "Cheia persistentă nu poate fi deschisă cu parola/aliasul configurat"; exit 1; }
+          echo "Cheie validată; format detectat: $KEYSTORE_TYPE"
+          export KEYSTORE_TYPE
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -42,7 +50,7 @@ jobs:
           signing = """\n    signingConfigs {
               debug {
                   storeFile file(System.getenv("HOME") + "/.android/debug.keystore")
-                  storeType "PKCS12"
+                  storeType "{os.environ['KEYSTORE_TYPE']}"
                   storePassword "android"
                   keyAlias "androiddebugkey"
                   keyPassword "android"
@@ -118,7 +126,7 @@ jobs:
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           # Verify APK signature and prove it matches the persistent committed key.
           "$APKSIGNER" verify --verbose "$APK"
-          EXPECTED_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storetype PKCS12 -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}')"
+          EXPECTED_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}')"
           ACTUAL_CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}')"
           test -n "$EXPECTED_CERT" && test "$EXPECTED_CERT" = "$ACTUAL_CERT" || { echo "EROARE: APK semnat cu alt certificat decât cheia persistentă. Așteptat=$EXPECTED_CERT APK=$ACTUAL_CERT"; exit 1; }
           echo "Certificat verificat identic cu cheia persistentă: $ACTUAL_CERT"
