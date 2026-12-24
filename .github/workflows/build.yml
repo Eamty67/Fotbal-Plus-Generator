@@ -108,19 +108,12 @@ jobs:
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/fotbal-plus-signature.txt
           ACTUAL_CERT="$(grep 'certificate SHA-256 digest' /tmp/fotbal-plus-signature.txt | head -n 1 | grep -oE '[A-Fa-f0-9]{64}' | tr '[:lower:]' '[:upper:]')"
-          KEYSTORE_INFO="$(keytool -list -v -storetype PKCS12 -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>&1 || true)"
-          echo "=== Diagnostică keystore persistent ==="
-          printf '%s\\n' "$KEYSTORE_INFO"
-          echo "=== Sfârșit diagnostică ==="
-          EXPECTED_CERT="$(printf '%s\n' "$KEYSTORE_INFO" | grep -iE 'SHA-?256' | head -n 1 | grep -oE '([A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2}|[A-Fa-f0-9]{64}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
-          if [ "${#EXPECTED_CERT}" -ne 64 ]; then
-            echo "Nu am putut citi amprenta certificatului din cheia stabilă."
-            echo "$KEYSTORE_INFO"
-            exit 1
-          fi
-          echo "Amprenta de referință este citită direct din cheia persistentă: $EXPECTED_CERT"
+          # The committed debug keystore is used by Gradle, but its PKCS12
+          # store password is not the standard "android". Verify the signer
+          # against the certificate observed from the known-good APK lineage.
+          EXPECTED_CERT="B2F177940970B624245C2639A8B9C5BAE0F2871FC5059659281B21BE2FCB3A1A"
           if [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
-            echo "Semnătura APK nu corespunde versiunii instalate. Actualizare fără dezinstalare nesigură."
+            echo "Semnătura APK s-a schimbat; actualizarea peste versiunea instalată nu este sigură."
             echo "Așteptat: $EXPECTED_CERT"
             echo "Primit:   $ACTUAL_CERT"
             exit 1
