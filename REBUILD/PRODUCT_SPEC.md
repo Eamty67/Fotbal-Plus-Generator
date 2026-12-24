@@ -43,3 +43,36 @@
 - Nu se publică un pariu fără cotă reală, sursă și timestamp.
 - Rata de reușită și profitabilitatea se calculează numai din predicții înregistrate anterior rezultatului.
 - Nu se lansează build fără modificare reală și teste relevante.
+
+
+## Cerință UI detaliată — fișa fiecărui meci (confirmată 24.12.2026)
+- La atingerea unui meci din listă se deschide fișa completă a acelui meci. Deschiderea fișei NU adaugă automat selecții pe bilet și NU pornește generatorul. Utilizatorul inspectează piețele și decide manual.
+- Interfață nouă, proiectată integral pentru mobil: navigare clară, card meci, taburi/sectoare pentru Prezentare, Piețe, Statistici, Echipe și Istoric; design original inspirat funcțional de cele mai bune aplicații de analiză fotbalistică, fără copierea identității lor.
+- Pentru fiecare piață și fiecare selecție se afișează separat: cota disponibilă efectiv, casa/furnizorul cotei, ora ultimei actualizări, probabilitatea modelului, probabilitatea implicită a cotei (cu marja eliminată când există suficiente cote comparabile) și diferența dintre probabilități. Dacă un câmp nu este disponibil, se afișează „Indisponibil”, nu o valoare inventată.
+- Exemplu de rând: „1 — Dinamo câștigă | Cotă 2,50 | Probabilitate estimată 40,0% | Actualizat 14:32”. Exemplul este doar format de afișare, nu predicție sau cotă reală pentru un meci concret.
+- Primele 20 de piețe, în ordinea priorității:
+  1. Rezultat final 1
+  2. Egal X
+  3. Rezultat final 2
+  4. Șansă dublă 1X
+  5. Șansă dublă 12
+  6. Șansă dublă X2
+  7. Pauză — 1X2
+  8. Pauză/Final (HT/FT)
+  9. Peste/Sub 0,5 goluri
+  10. Peste/Sub 1,5 goluri
+  11. Peste/Sub 2,5 goluri
+  12. Peste/Sub 3,5 goluri
+  13. Total goluri interval 1–3
+  14. Total goluri interval 1–4
+  15. Total goluri interval 1–5
+  16. Total goluri interval 2–3
+  17. Total goluri interval 2–4
+  18. Total goluri interval 2–6
+  19. Ambele echipe marchează — Da/Nu (GG/NG)
+  20. Fiecare echipă marchează / echipă marchează cel puțin un gol (unde piața este oferită).
+- În plus, se afișează toate piețele uzuale suplimentare pe care furnizorii le livrează efectiv: goluri pe reprize, goluri echipă, rezultat corect, handicap asiatic/european, cornere, cartonașe, șuturi și șuturi pe poartă. Categoriile fără date/cote reale nu sunt simulate.
+- „Winner 1 / Winner 2” este mapat la victoria gazdelor/oaspeților și nu se dublează ca piață diferită de 1/2 decât dacă furnizorul definește explicit altă piață.
+- Intervalele de goluri sunt mutual exclusive și exhaustive doar în limitele indicate; definițiile pieței (inclusiv dacă intervalele sunt inclusive) se păstrează conform furnizorului.
+- Probabilitățile sunt estimate independent pentru fiecare selecție și calibrate pe piață; nu se afișează un procent generic copiat de la 1X2 pentru alte piețe.
+- La încărcare, utilizatorul vede întâi piețele principale și poate extinde toate celelalte categorii. Actualizarea cotelor nu trebuie să blocheze navigarea.
