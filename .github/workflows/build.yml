@@ -27,7 +27,7 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          echo "Cheia stabilă a fost instalată în locația standard Android; Gradle va folosi semnarea debug implicită."
+          echo "Cheia stabilă a fost instalată în locația standard Android; Gradle folosește semnarea debug implicită."
           python3 - <<'PY'
           import os
           from pathlib import Path
