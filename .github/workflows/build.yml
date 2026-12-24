@@ -34,7 +34,7 @@ jobs:
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           # Force Gradle's debug variant to use the committed keystore explicitly.
-          android_open = re.search(r'android\s*\{, source)
+          android_open = re.search(r'android\s*\{', source)
           if not android_open:
               raise SystemExit("Nu am găsit blocul android în build.gradle")
           signing = """\n    signingConfigs {
@@ -46,15 +46,15 @@ jobs:
               }
           }
           """
-          if not re.search(r'signingConfigs\s*\{, source):
+          if not re.search(r'signingConfigs\s*\{', source):
               pos = android_open.end()
               source = source[:pos] + signing + source[pos:]
-          build_types = re.search(r'buildTypes\s*\{, source)
+          build_types = re.search(r'buildTypes\s*\{', source)
           if not build_types:
               raise SystemExit("Nu am găsit buildTypes în build.gradle")
           # Ensure the debug APK explicitly selects the persistent signing config.
           block_start = build_types.end()
-          if not re.search(r'debug\s*\{, source[block_start:]):
+          if not re.search(r'debug\s*\{', source[block_start:]):
               source = source[:block_start] + '\n        debug { signingConfig signingConfigs.debug }' + source[block_start:]
           number = int(os.environ["BUILD_NUMBER"])
           source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
