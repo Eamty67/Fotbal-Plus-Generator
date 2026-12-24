@@ -27,51 +27,25 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          echo "Cheia persistentă a fost copiată în locația Android."
-          KEYSTORE_TYPE=""
-          KEY_ALIAS=""
-          for candidate in PKCS12 JKS; do
-            if keytool -list -keystore "$HOME/.android/debug.keystore" -storetype "$candidate" -storepass android >/tmp/keystore-list.txt 2>/dev/null; then
-              KEYSTORE_TYPE="$candidate"
-              KEY_ALIAS="$(awk -F': ' '/^Alias name:/{print $2; exit}' < <(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storetype "$candidate" -storepass android 2>/dev/null))"
-              break
-            fi
-          done
-          test -n "$KEYSTORE_TYPE" && test -n "$KEY_ALIAS" || { echo "Keystore-ul persistent nu poate fi deschis cu parola standard Android; nu a fost înlocuit."; exit 1; }
-          echo "Keystore validat; format și alias detectate automat."
-          export KEYSTORE_TYPE KEY_ALIAS
+          echo "Cheia stabilă a fost instalată în locația standard Android; Gradle folosește semnarea debug implicită."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
-          # Force Gradle's debug variant to use the committed keystore explicitly.
-          android_open = re.search(r'android\s*\{', source)
-          if not android_open:
-              raise SystemExit("Nu am găsit blocul android în build.gradle")
-          signing = """\n    signingConfigs {{\n              debug {{\n                  storeFile file(System.getenv("HOME") + "/.android/debug.keystore")\n                  storeType "{keystore_type}"\n                  storePassword "android"\n                  keyAlias "{key_alias}"\n                  keyPassword "android"\n              }}\n          }}\n          """.format(keystore_type=os.environ["KEYSTORE_TYPE"], key_alias=os.environ["KEY_ALIAS"])          if not re.search(r'signingConfigs\s*\{', source):
-              pos = android_open.end()
-              source = source[:pos] + signing + source[pos:]
-          build_types = re.search(r'buildTypes\s*\{', source)
-          if not build_types:
-              raise SystemExit("Nu am găsit buildTypes în build.gradle")
-          # Ensure the debug APK explicitly selects the persistent signing config.
-          block_start = build_types.end()
-          if not re.search(r'debug\s*\{', source[block_start:]):
-              source = source[:block_start] + '\n        debug { signingConfig signingConfigs.debug }' + source[block_start:]
           number = int(os.environ["BUILD_NUMBER"])
-          source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
+          source, count = re.subn(r'versionCode\\s*=?\\s*\\d+', f'versionCode {number}', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\s*\{', source)
+              match = re.search(r'defaultConfig\\s*\\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionCode")
-              source = source[:match.end()] + f'\\n        versionCode {number}' + source[match.end():]
-          source, count = re.subn(r'versionName\s*=?\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
+              source = source[:match.end()] + f'\\\\n        versionCode {number}' + source[match.end():]
+          source, count = re.subn(r'versionName\\s*=?\\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\s*\{', source)
+              match = re.search(r'defaultConfig\\s*\\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
-              source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
+              source = source[:match.end()] + f'\\\\n        versionName "1.0.{number}"' + source[match.end():]
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number})")
           PY
