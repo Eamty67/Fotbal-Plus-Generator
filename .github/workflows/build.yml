@@ -26,6 +26,8 @@ jobs:
         run: |
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
+          echo "=== CHEIA COPIATĂ ÎN RUNNER ==="
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android | grep -E "Alias name:|SHA256:"
           python3 - <<'PY'
           import os, re
           from pathlib import Path
