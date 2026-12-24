@@ -46,8 +46,30 @@ jobs:
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
               source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
+          # Explicitly bind the debug variant to the committed permanent key.
+          build_types = re.search(r'buildTypes\s*\{', source)
+          if not build_types:
+              raise SystemExit("Nu am găsit blocul buildTypes")
+          if "stableDebug" not in source:
+              signing = """signingConfigs {
+                  stableDebug {
+                      storeFile rootProject.file("../.github/keys/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+          """
+              source = source[:build_types.start()] + signing + source[build_types.start():]
+          build_types = re.search(r'buildTypes\s*\{', source)
+          debug = re.search(r'\bdebug\s*\{', source[build_types.end():])
+          if not debug:
+              raise SystemExit("Nu am găsit varianta debug pentru semnare")
+          debug_pos = build_types.end() + debug.end()
+          if "signingConfig signingConfigs.stableDebug" not in source:
+              source = source[:debug_pos] + "\n            signingConfig signingConfigs.stableDebug" + source[debug_pos:]
           gradle.write_text(source)
-          print(f"Android version: 1.0.{number} ({number})")
+          print(f"Android version: 1.0.{number} ({number}); semnare explicită cu cheia stabilă")
           PY
       - run: npx cap sync android
       - name: Install 3D Fotbal Plus launcher icon
