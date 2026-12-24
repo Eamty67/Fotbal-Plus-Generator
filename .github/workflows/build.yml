@@ -1,4 +1,6 @@
 name: Build Fotbal Plus APK
+permissions:
+  contents: write
 on:
   push:
     branches: [main]
@@ -101,3 +103,16 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Name APK for release updater
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/fotbal-plus.apk
+      - name: Publish installable APK release for in-app updates
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Fotbal Plus 1.0.${{ github.run_number }}
+          make_latest: true
+          files: |
+            android/app/build/outputs/apk/debug/fotbal-plus.apk
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
