@@ -54,6 +54,7 @@ jobs:
               signing = """signingConfigs {
                   stableDebug {
                       storeFile rootProject.file("../.github/keys/debug.keystore")
+                  storeType "JKS"
                       storePassword "android"
                       keyAlias "androiddebugkey"
                       keyPassword "android"
