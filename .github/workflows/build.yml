@@ -50,31 +50,27 @@ jobs:
           EOF
           cat > android/app/src/main/res/drawable/ic_launcher_foreground.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:fillColor="#020916" android:alpha="0.72" android:pathData="M18,88L76,27l20,9 -4,39 -52,20z"/>
-            <path android:fillColor="#102F56" android:pathData="M0,0h108v108h-108z"/>
-            <path android:fillColor="#174875" android:alpha="0.8" android:pathData="M0,0h108v42L0,88z"/>
-            <path android:fillColor="#071A31" android:pathData="M12,86L77,22l19,8 -4,42 -55,26z"/>
-            <path android:fillColor="#0B2A4D" android:pathData="M13,82L76,20l17,7 -5,38 -54,25z"/>
-            <path android:fillColor="#0C5B42" android:pathData="M12,88h18V75h10v13h9V63h10v25h9V49h10v39h9V35h10v53h-10z"/>
-            <path android:fillColor="#18B85A" android:pathData="M14,84h17V70h10v14h9V58h10v26h9V43h10v41h9V29h10v55h-10z"/>
-            <path android:fillColor="#79F05B" android:pathData="M18,78L73,24l-1,16 17,-1 9,-9 -1,24 -25,1 0,-12 -48,48z"/>
-            <path android:fillColor="#D7FF9B" android:alpha="0.75" android:pathData="M21,75L73,25l-1,9 -49,48z"/>
-            <path android:fillColor="#06152B" android:alpha="0.85" android:pathData="M20,44a27,27 0,1 0,54 0a27,27 0,1 0,-54 0z"/>
-            <path android:fillColor="#D7E8F7" android:pathData="M17,39a25,25 0,1 0,50 0a25,25 0,1 0,-50 0z"/>
-            <path android:fillColor="#FFFFFF" android:alpha="0.95" android:pathData="M20,34a22,22 0,0 1,39 -10a24,24 0,0 0,-33 35a22,22 0,0 1,-6 -25z"/>
-            <path android:fillColor="#152C45" android:pathData="M38,24l8,-5 8,5 -3,9 -10,0z M22,38l9,-4 7,7 -3,10 -10,-1z M52,40l9,-4 6,8 -4,9 -9,-1z M35,56l9,-4 8,7 -4,10 -10,0z M55,61l7,-4 6,5 -3,8 -8,0z"/>
-            <path android:fillColor="#8AAAC4" android:alpha="0.9" android:pathData="M17,39a25,25 0,0 0,49 7a25,25 0,0 1,-48 -1z"/>
-            <path android:fillColor="#FFFFFF" android:alpha="0.55" android:pathData="M28,20a18,18 0,0 1,19 -5a22,22 0,0 0,-19 8z"/>
-            <path android:fillColor="#FFFFFF" android:alpha="0.28" android:pathData="M9,96h90v2h-90z"/>
-            <path android:fillColor="#D9F3FF" android:pathData="M68,12a17,15 0,1 0,34 0a17,15 0,1 0,-34 0z"/>
-            <path android:fillColor="#071A31" android:pathData="M72,12a13,11 0,1 0,26 0a13,11 0,1 0,-26 0z"/>
-            <path android:fillColor="#00D9FF" android:pathData="M77,10a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z M88,10a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z"/>
-            <path android:fillColor="#B9DDF4" android:pathData="M74,27h23v18h-23z M70,30l-8,8 5,6 9,-7z M96,30l8,7 -5,7 -8,-6z"/>
-            <path android:fillColor="#FFFFFF" android:pathData="M79,29h14v4h-14z M80,38h12v3h-12z"/>
-            <path android:fillColor="#00BFFF" android:pathData="M67,17l-7,8 3,3 9,-7z M98,18l8,6 -3,4 -9,-5z"/>
-            <path android:fillColor="#F4FAFF" android:pathData="M80,25l6,-4 6,4 -2,5h-8z"/>
-            <path android:fillColor="#FFD23F" android:pathData="M99,34l5,-7 3,2 -2,8 3,3 -4,4 -7,-5z"/>
-            <path android:fillColor="#00C8FF" android:alpha="0.85" android:pathData="M13,62c16,9 29,10 43,3l3,5c-17,11 -33,10 -50,1z"/>
+            <path android:fillColor="#07172D" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#0B3154" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#123F67" android:alpha="0.85" android:pathData="M0,0h108v42L0,78z"/>
+            <path android:fillColor="#0A1B31" android:alpha="0.85" android:pathData="M8,92c8,-25 24,-39 46,-39s38,14 46,39z"/>
+            <path android:fillColor="#00C8F5" android:alpha="0.9" android:pathData="M9,85c10,-27 29,-42 45,-42s35,15 45,42l-5,3c-9,-23 -24,-36 -40,-36S23,65 14,88z"/>
+            <path android:fillColor="#061326" android:pathData="M23,46c0,-20 13,-34 32,-34s32,14 32,34v19c0,17 -13,29 -32,29S23,82 23,65z"/>
+            <path android:fillColor="#193B5A" android:pathData="M19,43c0,-21 15,-36 36,-36s36,15 36,36v21c0,19 -15,33 -36,33S19,83 19,64z"/>
+            <path android:fillColor="#B9D4E8" android:pathData="M25,43c0,-17 12,-29 30,-29s30,12 30,29v20c0,16 -12,28 -30,28S25,79 25,63z"/>
+            <path android:fillColor="#F4FAFF" android:pathData="M28,39c2,-13 12,-22 27,-22 11,0 20,5 25,14 -10,-7 -21,-9 -32,-5 -8,3 -14,8 -20,17z"/>
+            <path android:fillColor="#102D49" android:pathData="M31,48c0,-6 5,-11 11,-11h8v19H42c-6,0 -11,-3 -11,-8z M58,37h8c6,0 11,5 11,11s-5,8 -11,8h-8z"/>
+            <path android:fillColor="#00D9FF" android:pathData="M35,46h12v5H35z M61,46h12v5H61z"/>
+            <path android:fillColor="#061326" android:pathData="M43,64h22v8H43z"/>
+            <path android:fillColor="#8CAFC9" android:pathData="M28,61c4,15 13,23 27,23s23,-8 27,-23v7c-3,15 -13,24 -27,24S31,83 28,68z"/>
+            <path android:fillColor="#FFD34E" android:pathData="M17,47l8,-7 5,7 -5,11z M78,47l5,-7 8,7 -8,11z"/>
+            <path android:fillColor="#07182C" android:pathData="M28,79c8,-8 17,-12 27,-12s19,4 27,12l-3,17H31z"/>
+            <path android:fillColor="#EAF5FC" android:pathData="M33,78a22,22 0,1 0,44 0a22,22 0,1 0,-44 0z"/>
+            <path android:fillColor="#A9C6D9" android:pathData="M35,72a20,20 0,0 1,34 -9c-10,-5 -23,-2 -29,8 -4,7 -4,16 0,22 -8,-5 -10,-13 -5,-21z"/>
+            <path android:fillColor="#152E47" android:pathData="M55,66l7,5 -3,8h-8l-3,-8z M39,75l7,-2 5,6 -3,8 -8,-1z M65,75l7,2 -1,11 -8,1 -3,-8z M48,88l7,-3 7,3 -2,8h-10z"/>
+            <path android:fillColor="#FFFFFF" android:alpha="0.75" android:pathData="M39,66c7,-7 19,-9 28,-4 -10,-2 -18,1 -24,8z"/>
+            <path android:fillColor="#00D9FF" android:alpha="0.8" android:pathData="M13,99c15,-7 27,-10 41,-10s26,3 41,10v3H13z"/>
+            <path android:fillColor="#FFFFFF" android:alpha="0.28" android:pathData="M13,23c12,-13 25,-19 41,-19s29,6 41,19l-4,4C79,16 68,11 54,11S29,16 17,27z"/>
           </vector>
           EOF
           cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
