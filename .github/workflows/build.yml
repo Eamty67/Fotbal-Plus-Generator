@@ -110,9 +110,16 @@ jobs:
           ACTUAL_CERT="$(grep 'certificate SHA-256 digest' /tmp/fotbal-plus-signature.txt | head -n 1 | grep -oE '[A-Fa-f0-9]{64}' | tr '[:lower:]' '[:upper:]')"
           # Derive the expected certificate from the exact committed keystore used by Gradle.
           # Never compare against a guessed/hard-coded fingerprint.
-          EXPECTED_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey 2>/dev/null | awk -F': ' '/SHA256:/{gsub(":","",$2); print toupper($2); exit}')"
+          # Read the certificate from the keystore without assuming its alias or keytool output spacing.
+          if ! keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android > /tmp/fotbal-plus-keystore.txt 2>&1; then
+            echo "Nu pot deschide keystore-ul stabil cu parola configurată."
+            cat /tmp/fotbal-plus-keystore.txt
+            exit 1
+          fi
+          EXPECTED_CERT="$(grep -i 'SHA256:' /tmp/fotbal-plus-keystore.txt | head -n 1 | grep -oE '[A-Fa-f0-9]{64}' | tr '[:lower:]' '[:upper:]')"
           if [ -z "$EXPECTED_CERT" ]; then
-            echo "Nu pot citi certificatul cheii Android stabile."
+            echo "Keystore-ul a fost deschis, dar nu am găsit amprenta SHA-256."
+            cat /tmp/fotbal-plus-keystore.txt
             exit 1
           fi
           echo "Certificat din cheia stabilă: $EXPECTED_CERT"
