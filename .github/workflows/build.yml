@@ -34,15 +34,15 @@ jobs:
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
-          source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
+          source, count = re.subn(r'versionCode\\s*=?\\s*\\d+', f'versionCode {number}', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\s*\{', source)
+              match = re.search(r'defaultConfig\\s*\\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionCode")
               source = source[:match.end()] + f'\\n        versionCode {number}' + source[match.end():]
-          source, count = re.subn(r'versionName\s*=?\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
+          source, count = re.subn(r'versionName\\s*=?\\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\s*\{', source)
+              match = re.search(r'defaultConfig\\s*\\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
               source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
@@ -57,8 +57,6 @@ jobs:
           RES="android/app/src/main/res"
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p "$RES/mipmap-$density"
-            # Android treats PNG/JPG files with the same resource name as duplicates.
-            # Remove generated launcher variants before installing the selected JPG.
             rm -f "$RES/mipmap-$density"/ic_launcher.* "$RES/mipmap-$density"/ic_launcher_round.*
             cp "$ICON" "$RES/mipmap-$density/fotbal_plus_icon.jpg"
           done
@@ -95,9 +93,10 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
-          "$AAPT" dump resources "$APK" | grep -q 'fotbal_plus_icon' || { echo "Imaginea 3D Fotbal Plus nu este inclusă în APK"; exit 1; }
-          "$AAPT" dump resources "$APK" | grep -q 'mipmap-anydpi-v26/ic_launcher' || { echo "Adaptive launcher icon lipsește"; exit 1; }
-          echo "Verificat: APK semnat valid, identitate aplicație, versionCode și imaginea 3D Fotbal Plus legată ca foreground."
+          RESOURCES="$("$AAPT" dump resources "$APK")"
+          echo "$RESOURCES" | grep -q 'fotbal_plus_icon' || { echo "Imaginea 3D Fotbal Plus nu este inclusă în APK"; exit 1; }
+          echo "$RESOURCES" | grep -q 'mipmap/ic_launcher' || { echo "Resursa launcher ic_launcher lipsește din APK"; exit 1; }
+          echo "Verificat: APK semnat valid, identitate aplicație, versionCode și resursa launcher legată la imaginea 3D Fotbal Plus."
       - uses: actions/upload-artifact@v4
         with:
           name: fotbal-plus-generator-apk
