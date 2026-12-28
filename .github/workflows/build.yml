@@ -57,6 +57,9 @@ jobs:
           RES="android/app/src/main/res"
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p "$RES/mipmap-$density"
+            # Android treats PNG/JPG files with the same resource name as duplicates.
+            # Remove generated launcher variants before installing the selected JPG.
+            rm -f "$RES/mipmap-$density"/ic_launcher.* "$RES/mipmap-$density"/ic_launcher_round.*
             cp "$ICON" "$RES/mipmap-$density/ic_launcher.jpg"
             cp "$ICON" "$RES/mipmap-$density/ic_launcher_round.jpg"
           done
@@ -90,10 +93,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -n "$APKSIGNER" || { echo "apksigner nu a fost găsit"; exit 1; }
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
-          # Verify APK integrity and application identity. The build always copies the
-          # same committed keystore to Gradle's standard debug-signing location.
           "$APKSIGNER" verify --verbose "$APK"
-          # Gradle debug signing uses the committed stable key at ~/.android/debug.keystore.
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           "$AAPT" dump resources "$APK" | grep -q 'ic_launcher_foreground' || { echo "Iconița Fotbal Plus lipsește din APK"; exit 1; }
