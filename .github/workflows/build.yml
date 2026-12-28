@@ -60,8 +60,7 @@ jobs:
             # Android treats PNG/JPG files with the same resource name as duplicates.
             # Remove generated launcher variants before installing the selected JPG.
             rm -f "$RES/mipmap-$density"/ic_launcher.* "$RES/mipmap-$density"/ic_launcher_round.*
-            cp "$ICON" "$RES/mipmap-$density/ic_launcher.jpg"
-            cp "$ICON" "$RES/mipmap-$density/ic_launcher_round.jpg"
+            cp "$ICON" "$RES/mipmap-$density/fotbal_plus_icon.jpg"
           done
           mkdir -p "$RES/mipmap-anydpi-v26" "$RES/values"
           cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
@@ -70,7 +69,7 @@ jobs:
           cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
           <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
             <background android:drawable="@color/ic_launcher_background"/>
-            <foreground android:drawable="@mipmap/ic_launcher"/>
+            <foreground android:drawable="@mipmap/fotbal_plus_icon"/>
           </adaptive-icon>
           EOF
           cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
@@ -96,8 +95,9 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
-          "$AAPT" dump resources "$APK" | grep -q 'ic_launcher_foreground' || { echo "Iconița Fotbal Plus lipsește din APK"; exit 1; }
-          echo "Verificat: APK semnat valid, identitate aplicație, versionCode și iconiță."
+          "$AAPT" dump resources "$APK" | grep -q 'fotbal_plus_icon' || { echo "Imaginea 3D Fotbal Plus nu este inclusă în APK"; exit 1; }
+          "$AAPT" dump resources "$APK" | grep -q 'mipmap-anydpi-v26/ic_launcher' || { echo "Adaptive launcher icon lipsește"; exit 1; }
+          echo "Verificat: APK semnat valid, identitate aplicație, versionCode și imaginea 3D Fotbal Plus legată ca foreground."
       - uses: actions/upload-artifact@v4
         with:
           name: fotbal-plus-generator-apk
