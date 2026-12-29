@@ -51,7 +51,6 @@ const makeTicket=()=>{
  const target=Math.max(10,Math.min(30,Number(legs)||15));
  const finished=['FT','AET','PEN','CANC','PST','ABD','AWD','WO'];
  const excluded=/handicap|asian|spread|player|prop|corners|corner|cards|cartona|fault|offside|throw|penalty/i;
- const history=readLearningSamples();
  const candidates=fixtures.flatMap(f=>Object.entries(f.odds||{})
   .map(([market,odd])=>{const raw=fairProbability(Object.entries(f.odds||{}).map(([name,value])=>({market:name,odd:value})),market,Number(odd));return {fixture:f,market,odd:Number(odd),rawProbability:raw===null?null:raw/100};})
   .filter(x=>Number.isFinite(x.odd)&&x.odd>1&&x.odd<100&&x.rawProbability!==null&&!excluded.test(x.market)&&!finished.includes(x.fixture.status)&&x.fixture.status!=='LIVE')
