@@ -30,25 +30,29 @@ jobs:
           keytool -list -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey >/dev/null
           echo "Cheia Android permanentă a fost validată."
           python3 - <<'PY'
-          import re
           from pathlib import Path
           path = Path("android/app/build.gradle")
           source = path.read_text()
-          def bounds(pattern, text):
-              match = re.search(pattern, text)
-              if not match:
-                  raise SystemExit("Nu am găsit blocul Gradle: " + pattern)
-              opening = text.find("{", match.start())
+          def block_bounds(text, token, start=0):
+              pos = text.find(token, start)
+              if pos < 0:
+                  raise SystemExit("Nu am găsit blocul Gradle: " + token)
+              opening = text.find("{", pos)
+              if opening < 0:
+                  raise SystemExit("Lipsește acolada pentru: " + token)
               depth = 0
-              for pos in range(opening, len(text)):
-                  if text[pos] == "{":
+              for i in range(opening, len(text)):
+                  if text[i] == "{":
                       depth += 1
-                  elif text[pos] == "}":
+                  elif text[i] == "}":
                       depth -= 1
                       if depth == 0:
-                          return opening, pos
-              raise SystemExit("Bloc Gradle neînchis: " + pattern)
-          android_open, _ = bounds(r"\bandroid\s*\{", source)
+                          return opening, i
+              raise SystemExit("Bloc Gradle neînchis: " + token)
+          android_pos = source.find("android {")
+          if android_pos < 0:
+              raise SystemExit("Nu am găsit android { în build.gradle")
+          android_open = source.find("{", android_pos)
           if "stableDebug" not in source:
               source = source[:android_open + 1] + '''
               signingConfigs {
@@ -60,18 +64,27 @@ jobs:
                   }
               }
               ''' + source[android_open + 1:]
-          build_open, build_close = bounds(r"\bbuildTypes\s*\{", source)
-          build_body = source[build_open + 1:build_close]
-          debug_match = re.search(r"\bdebug\s*\{", build_body)
-          if debug_match:
-              debug_open, debug_close = bounds(r"\bdebug\s*\{", build_body)
-              absolute_close = build_open + 1 + debug_close
-              if "signingConfig signingConfigs.stableDebug" not in build_body[debug_open:debug_close]:
-                  source = source[:absolute_close] + "\n            signingConfig signingConfigs.stableDebug\n        " + source[absolute_close:]
+          build_open, build_close = block_bounds(source, "buildTypes")
+          debug_pos = source.find("debug {", build_open, build_close)
+          if debug_pos < 0:
+              source = source[:build_open + 1] + '''
+                  debug {
+                      signingConfig signingConfigs.stableDebug
+                  }
+              ''' + source[build_open + 1:]
           else:
-              source = source[:build_open + 1] + "\n        debug { signingConfig signingConfigs.stableDebug }\n        " + source[build_open + 1:]
+              debug_open, debug_close = block_bounds(source, "debug", debug_pos)
+              if "signingConfig" not in source[debug_open:debug_close]:
+                  source = source[:debug_close] + '''
+                      signingConfig signingConfigs.stableDebug
+                  ''' + source[debug_close:]
+              else:
+                  source = source[:debug_open] + source[debug_open:debug_close].replace(
+                      "signingConfig signingConfigs.debug",
+                      "signingConfig signingConfigs.stableDebug"
+                  ) + source[debug_close:]
           path.write_text(source)
-          print("Varianta debug este legată explicit de cheia permanentă .github/keys/debug.keystore")
+          print("Gradle debug semnează explicit cu .github/keys/debug.keystore")
           PY
           python3 - <<'PY'
           import os, re
@@ -140,6 +153,7 @@ jobs:
           EXPECTED_CERT="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')"
           APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]')"
           test -n "$EXPECTED_CERT" && test "$EXPECTED_CERT" = "$APK_CERT" || { echo "EROARE: APK-ul nu este semnat cu cheia permanentă din .github/keys/debug.keystore"; exit 1; }
+          test "$APK_CERT" = "4e79b14031e61c662a73eeb1f6a48aa73f8cf3de0bf183fa9ef0be4b10ca19fb" || { echo "EROARE: certificatul nu corespunde instalării funcționale build 171"; exit 1; }
           echo "Semnătura APK corespunde exact cheii permanente."
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
