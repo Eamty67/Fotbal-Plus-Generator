@@ -75,33 +75,33 @@ const setTicketStatus=(id:string,status:SavedTicket['status'])=>setSavedTickets(
 const evaluateLeg=(leg:Leg,result:FixtureResult):Leg['resultStatus']=>{
  if(result.status==='PST'||result.status==='CANC')return 'void';
  if(result.status!=='FT'||result.homeGoals===undefined||result.awayGoals===undefined)return 'pending';
- const norm=(v:string)=>v.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ').trim();
+ const norm=(v:string)=>v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
  const raw=norm(leg.market);
- const parts=leg.market.split(/[·|\\[]/);
- const pick=norm(parts.length>1?parts[1].replace(/\\].*$/,''):leg.market);
+ const parts=leg.market.split(/[·|\[]/);
+ const pick=norm(parts.length>1?parts[1].replace(/\].*$/,''):leg.market);
  const home=result.homeGoals,away=result.awayGoals,total=home+away;
  const halfKnown=result.halfTimeHomeGoals!==undefined&&result.halfTimeAwayGoals!==undefined;
  const halfHome=result.halfTimeHomeGoals??0,halfAway=result.halfTimeAwayGoals??0,halfTotal=halfHome+halfAway;
  const isHalf=/prima repriza|first half|1st half|1a repriza|ht /.test(raw);
  const h=isHalf?halfHome:home,a=isHalf?halfAway:away,t=h+a;
  if(isHalf&&!halfKnown)return 'unknown';
- const yes=/^(yes|da|gg|ambele marcheaza|both teams to score)$/.test(pick)||/both teams to score|ambele echipe marcheaza|ambele marcheaza|\\bgg\\b/.test(raw);
- const no=/^(no|nu|ng)$/.test(pick)||/no both teams|ambele echipe nu marcheaza|\\bng\\b/.test(raw);
+ const yes=/^(yes|da|gg|ambele marcheaza|both teams to score)$/.test(pick)||/both teams to score|ambele echipe marcheaza|ambele marcheaza|\bgg\b/.test(raw);
+ const no=/^(no|nu|ng)$/.test(pick)||/no both teams|ambele echipe nu marcheaza|\bng\b/.test(raw);
  if(yes||no){const hit=h>0&&a>0;return (yes?hit:!hit)?'won':'lost';}
  if(/double chance|sansa dubla|sans[aă] dubla/.test(raw)){
   const p=pick;
   const hit=/1x|home or draw|gazde sau egal/.test(p)?h>=a:/x2|draw or away|egal sau oaspeti/.test(p)?a>=h:/12|home or away|gazde sau oaspeti fara egal/.test(p)?h!==a:false;
   if(/1x|home or draw|gazde sau egal|x2|draw or away|egal sau oaspeti|12|home or away/.test(p))return hit?'won':'lost';
  }
- const range=raw.match(/(?:goluri|goals)\\s*(\\d+)\\s*[-–]\\s*(\\d+)|\\b(\\d+)\\s*[-–]\\s*(\\d+)\\s*(?:goluri|goals)/);
+ const range=raw.match(/(?:goluri|goals)\s*(\d+)\s*[-–]\s*(\d+)|\b(\d+)\s*[-–]\s*(\d+)\s*(?:goluri|goals)/);
  if(range){const lo=Number(range[1]||range[3]),hi=Number(range[2]||range[4]);return t>=lo&&t<=hi?'won':'lost';}
- const under=raw.match(/(?:sub|under)\\s*(\\d+(?:[,.]\\d+)?)/);
- const over=raw.match(/(?:peste|over)\\s*(\\d+(?:[,.]\\d+)?)/);
- if(under||over){const threshold=Number((under||over)![1].replace(',','.'));const teamMatch=raw.match(/(?:goluri echipa|team total)\\s+(.+?)(?:\\s*[·|]|\\s+(?:sub|peste|under|over))/);const team=teamMatch?.[1];const value=team?(norm(team).includes(norm(leg.fixture.home))?h:norm(team).includes(norm(leg.fixture.away))?a:NaN):t;if(!Number.isFinite(value))return 'unknown';return under?(value<threshold?'won':'lost'):(value>threshold?'won':'lost');}
- if(/half time\\s*\\/\\s*full time|ht\\/ft|pauza\\/final|repriza\\s*\\/\\s*final/.test(raw)){
+ const under=raw.match(/(?:sub|under)\s*(\d+(?:[,.]\d+)?)/);
+ const over=raw.match(/(?:peste|over)\s*(\d+(?:[,.]\d+)?)/);
+ if(under||over){const threshold=Number((under||over)![1].replace(',','.'));const teamMatch=raw.match(/(?:goluri echipa|team total)\s+(.+?)(?:\s*[·|]|\s+(?:sub|peste|under|over))/);const team=teamMatch?.[1];const value=team?(norm(team).includes(norm(leg.fixture.home))?h:norm(team).includes(norm(leg.fixture.away))?a:NaN):t;if(!Number.isFinite(value))return 'unknown';return under?(value<threshold?'won':'lost'):(value>threshold?'won':'lost');}
+ if(/half time\s*\/\s*full time|ht\/ft|pauza\/final|repriza\s*\/\s*final/.test(raw)){
   if(!halfKnown)return 'unknown';
   const outcome=(x:number,y:number)=>x>y?'1':x===y?'x':'2';
-  const selected=pick.replace(/\\s/g,'').replace(/gazde/g,'1').replace(/egal/g,'x').replace(/oaspeti/g,'2');
+  const selected=pick.replace(/\s/g,'').replace(/gazde/g,'1').replace(/egal/g,'x').replace(/oaspeti/g,'2');
   const actual=outcome(halfHome,halfAway)+outcome(home,away);
   return selected===actual?'won':'lost';
  }
