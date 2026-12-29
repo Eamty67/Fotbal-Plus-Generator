@@ -20,54 +20,35 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npx cap add android
-      - name: Keep Android signing key stable and increment app version
+      - name: Use the existing Android debug key and increment app version
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
-          cp .github/keys/debug.keystore android/app/debug.keystore
-          test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          test -s android/app/debug.keystore || { echo "Cheia Android nu a fost copiată în modulul aplicației"; exit 1; }
-          echo "Cheia versionată în repository este folosită explicit pentru semnarea APK-ului."
-          keytool -list -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey >/dev/null
-          echo "Cheia Android și aliasul androiddebugkey au fost validate."
+          test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android existentă lipsește"; exit 1; }
+          echo "Cheia Android existentă este instalată în locația standard. Gradle folosește configurația debug implicită, identică versiunii funcționale."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
-          source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
+          source, count = re.subn(r'versionCode\\s*=?\\s*\\d+', f'versionCode {number}', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\s*\{', source)
+              match = re.search(r'defaultConfig\\s*\\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionCode")
-              source = source[:match.end()] + f'\n        versionCode {number}' + source[match.end():]
-          source, count = re.subn(r'versionName\s*=?\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
+              source = source[:match.end()] + f'\\n        versionCode {number}' + source[match.end():]
+          source, count = re.subn(r'versionName\\s*=?\\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\s*\{', source)
+              match = re.search(r'defaultConfig\\s*\\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
-              source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
+              source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number})")
           PY
-          cat >> android/app/build.gradle <<'EOF'
-          android {
-              signingConfigs {
-                  debug {
-                      storeFile file('../../.github/keys/debug.keystore')
-                      storePassword 'android'
-                      keyAlias 'androiddebugkey'
-                      keyPassword 'android'
-                  }
-              }
-              buildTypes {
-                  debug { signingConfig signingConfigs.debug }
-              }
-          }
-          EOF
       - run: npx cap sync android
       - name: Install selected 3D Fotbal Plus icon
         run: |
