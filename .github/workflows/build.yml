@@ -30,8 +30,14 @@ jobs:
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
           test -s android/app/debug.keystore || { echo "Cheia Android nu a fost copiată în modulul aplicației"; exit 1; }
           echo "Cheia versionată în repository este folosită explicit pentru semnarea APK-ului."
-          keytool -list -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey >/dev/null
-          echo "Cheia Android și aliasul androiddebugkey au fost validate."
+          KEY_ALIAS="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android 2>keytool-error.txt | sed -n 's/^Alias name: //p' | head -n 1)"
+          if [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Keystore-ul existent nu poate fi deschis cu parola configurată sau nu conține o cheie privată."
+            cat keytool-error.txt
+            exit 1
+          fi
+          export KEY_ALIAS
+          echo "Cheia Android existentă a fost deschisă. Alias detectat automat: $KEY_ALIAS."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -53,13 +59,13 @@ jobs:
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number})")
           PY
-          cat >> android/app/build.gradle <<'EOF'
+          cat >> android/app/build.gradle <<EOF
           android {
               signingConfigs {
                   debug {
                       storeFile file('../../.github/keys/debug.keystore')
                       storePassword 'android'
-                      keyAlias 'androiddebugkey'
+                      keyAlias '$KEY_ALIAS'
                       keyPassword 'android'
                   }
               }
