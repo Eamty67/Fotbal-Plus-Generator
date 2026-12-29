@@ -33,42 +33,42 @@ jobs:
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
-          # Pin debug signing to the exact certificate installed in build 181.
-          signing_block = """
+          number = int(os.environ["BUILD_NUMBER"])
+          # Capacitor's generated Gradle file can vary between plugin versions.
+          # Add a second android DSL block instead of relying on a fragile buildTypes regex.
+          if "signingConfigs { stableDebug" not in source:
+              source += """
+          
+          android {
               signingConfigs {
-                  debug {
+                  stableDebug {
                       storeFile rootProject.file("../.github/keys/debug.keystore")
                       storePassword "android"
                       keyAlias "androiddebugkey"
                       keyPassword "android"
                   }
               }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.stableDebug
+                  }
+              }
+          }
           """
-          if "signingConfigs {" not in source:
-              match = re.search(r'(?m)^([ \\t]*)buildTypes[ \\t]*\\{', source)
-              if not match:
-                  raise SystemExit("Nu am găsit buildTypes pentru semnarea stabilă")
-              source = source[:match.start()] + signing_block + "\\n" + source[match.start():]
-          match = re.search(r'(?m)^([ \\t]*)buildTypes[ \\t]*\\{', source)
-          if not match:
-              raise SystemExit("Nu am găsit buildTypes")
-          if "signingConfig signingConfigs.debug" not in source:
-              source = source[:match.end()] + "\\n              debug { signingConfig signingConfigs.debug }\\n" + source[match.end():]
-          number = int(os.environ["BUILD_NUMBER"])
-          source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
+          source, count = re.subn(r'versionCode\\s*=?\\s*\\d+', f'versionCode {number}', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\s*\{', source)
+              match = re.search(r'defaultConfig\\s*\\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionCode")
-              source = source[:match.end()] + f'\n        versionCode {number}' + source[match.end():]
-          source, count = re.subn(r'versionName\s*=?\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
+              source = source[:match.end()] + f'\\n        versionCode {number}' + source[match.end():]
+          source, count = re.subn(r'versionName\\s*=?\\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\s*\{', source)
+              match = re.search(r'defaultConfig\\s*\\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
-              source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
+              source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
           gradle.write_text(source)
-          print(f"Android version: 1.0.{number} ({number})")
+          print(f"Android version: 1.0.{number} ({number}); signing pinned to stable certificate")
           PY
       - run: npx cap sync android
       - name: Install selected 3D Fotbal Plus icon
