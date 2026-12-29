@@ -50,7 +50,7 @@ async function resultsForDate(date:string,config:ApiConfig):Promise<Map<string,F
 }
 export async function getFixtureResult(fixture:Fixture,config:ApiConfig={}):Promise<FixtureResult|null>{
  const date=localFixtureDate(fixture.date);if(!date)return null;
- const cacheKey=date+'|'+Boolean(config.apiFootball)+'|'+Boolean(config.footballData)+'|'+Boolean(config.theRundown);
+ const cacheKey=date+'|'+(config.apiFootball||'')+'|'+(config.footballData||'')+'|'+(config.theRundown||'');
  let pending=resultCache.get(cacheKey);if(!pending){pending=resultsForDate(date,config);resultCache.set(cacheKey,pending);}
  const results=await pending;return results.get(resultKey(date,fixture.home,fixture.away))||null;
 }
