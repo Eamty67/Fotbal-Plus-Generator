@@ -3,7 +3,7 @@ export type ApiConfig={apiFootball?:string;theRundown?:string;footballData?:stri
 export type TeamRecent={id:number;date:string;opponent:string;homeAway:string;score:string;result:'W'|'D'|'L';league:string};
 export type TeamForm={teamId:number;teamName:string;played:number;wins:number;draws:number;losses:number;goalsFor:number;goalsAgainst:number;recent:TeamRecent[]};
 export type MatchAnalysis={statistics:{teamId:number;teamName:string;items:{type:string;value:string|number}[]}[];markets:{bookmaker:string;market:string;selection:string;odd:number}[];homeForm:TeamForm|null;awayForm:TeamForm|null;warnings:string[]};
-async function fetchWithTimeout(input:RequestInfo|URL,init:RequestInit={},timeoutMs=30000):Promise<Response>{
+async function fetchWithTimeout(input:RequestInfo|URL,init:RequestInit={},timeoutMs=8000):Promise<Response>{
  const controller=new AbortController();const external=init.signal;
  const abortFromCaller=()=>controller.abort();
  if(external?.aborted)controller.abort();else external?.addEventListener('abort',abortFromCaller,{once:true});
