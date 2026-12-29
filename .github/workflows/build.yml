@@ -26,8 +26,11 @@ jobs:
         run: |
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
+          cp .github/keys/debug.keystore android/app/debug.keystore
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          echo "Cheia stabilă a fost instalată în locația standard Android; Gradle folosește semnarea debug implicită."
+          test -s android/app/debug.keystore || { echo "Cheia Android nu a fost copiată în modulul aplicației"; exit 1; }
+          echo "Cheia versionată în repository este folosită explicit pentru semnarea APK-ului."
+          keytool -list -v -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA256:"
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -49,6 +52,21 @@ jobs:
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number})")
           PY
+          cat >> android/app/build.gradle <<'EOF'
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file('../../.github/keys/debug.keystore')
+                      storePassword 'android'
+                      keyAlias 'androiddebugkey'
+                      keyPassword 'android'
+                  }
+              }
+              buildTypes {
+                  debug { signingConfig signingConfigs.debug }
+              }
+          }
+          EOF
       - run: npx cap sync android
       - name: Install selected 3D Fotbal Plus icon
         run: |
