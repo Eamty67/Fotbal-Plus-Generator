@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {Activity,ArrowLeft,BarChart3,CalendarDays,ChartNoAxesCombined,CircleHelp,Clock3,Flame,LayoutDashboard,ListChecks,Menu,RefreshCw,Search,Settings2,ShieldCheck,SlidersHorizontal,Sparkles,Ticket,TrendingUp,Trophy,X} from 'lucide-react';
 import {getFixtures,getRundownEvents,getFixtureAnalysis,getFixtureResult,type Fixture,type MatchAnalysis,type FixtureResult} from './api';
 import {Capacitor} from '@capacitor/core';
-import {readLearningSamples,saveLearningSamples,calibratedProbability,learningMetrics} from './analyst';
+import {readLearningSamples,saveLearningSamples,learningMetrics} from './analyst';
 import {App as CapacitorApp} from '@capacitor/app';
 import {Browser} from '@capacitor/browser';
 type Tab='overview'|'matches'|'match-detail'|'value'|'statistics'|'generator'|'tickets'|'performance'|'settings';
@@ -55,7 +55,7 @@ const makeTicket=()=>{
  const candidates=fixtures.flatMap(f=>Object.entries(f.odds||{})
   .map(([market,odd])=>{const raw=fairProbability(Object.entries(f.odds||{}).map(([name,value])=>({market:name,odd:value})),market,Number(odd));return {fixture:f,market,odd:Number(odd),rawProbability:raw===null?null:raw/100};})
   .filter(x=>Number.isFinite(x.odd)&&x.odd>1&&x.odd<100&&x.rawProbability!==null&&!excluded.test(x.market)&&!finished.includes(x.fixture.status)&&x.fixture.status!=='LIVE')
-  .map(x=>({...x,predictedProbability:calibratedProbability(x.rawProbability as number,history,x.market,x.fixture.league)})));
+  .map(x=>({...x,predictedProbability:x.rawProbability as number})));
  const bestByFixture=new Map<number,{fixture:Fixture;market:string;odd:number;predictedProbability:number}>();
  for(const item of candidates){const previous=bestByFixture.get(item.fixture.id);if(!previous||item.predictedProbability>previous.predictedProbability)bestByFixture.set(item.fixture.id,item);}
  const ranked=Array.from(bestByFixture.values()).sort((a,b)=>b.predictedProbability-a.predictedProbability);
@@ -84,7 +84,7 @@ const saveManualTicket=()=>{
   const raw=fairProbability(Object.entries(pick.fixture.odds||{}).map(([market,odd])=>({market,odd})),pick.market,pick.odd);
   const probability=raw===null?null:raw/100;
   const learningId=probability===null?undefined:now.toString()+'-manual-'+i;
-  return {...pick,...(probability===null?{}:{predictedProbability:calibratedProbability(probability,samples,pick.market,pick.fixture.league),learningId})};
+  return {...pick,...(probability===null?{}:{predictedProbability:probability,learningId})};
  });
  const added=legs.flatMap((leg,i)=>leg.learningId&&leg.predictedProbability!==undefined?[{id:leg.learningId!,createdAt,probability:leg.predictedProbability!,outcome:null as null,market:leg.market,league:leg.fixture.league}]:[]);
  saveLearningSamples([...samples,...added]);
