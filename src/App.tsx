@@ -75,37 +75,37 @@ const setTicketStatus=(id:string,status:SavedTicket['status'])=>setSavedTickets(
 const evaluateLeg=(leg:Leg,result:FixtureResult):Leg['resultStatus']=>{
  if(result.status==='PST'||result.status==='CANC')return 'void';
  if(result.status!=='FT'||result.homeGoals===undefined||result.awayGoals===undefined)return 'pending';
- const text=leg.market.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
- const selection=(leg.market.split(' · ').slice(1).join(' · ')||leg.market).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim();
+ const text=leg.market.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const selection=(leg.market.split(' · ').slice(1).join(' · ')||leg.market).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
  const home=result.homeGoals,away=result.awayGoals,total=home+away;
  const outcome=(h:number,a:number)=>h>a?'1':h===a?'x':'2';
  const yes=/^(yes|da|gg|btts yes|ambele marcheaza|ambele echipe marcheaza)$/i.test(selection);
  const no=/^(no|nu|ng|btts no|nu marcheaza ambele)$/i.test(selection);
- if(/both teams to score|ambele echipe marcheaza|ambele marcheaza|\\bgg\\b|\\bbtts\\b/.test(text)){const scored=home>0&&away>0;return (yes||/\\bgg\\b/.test(text)||/yes|da/.test(selection))?(scored?'won':'lost'):(no||/no|nu|ng/.test(selection))?(!scored?'won':'lost'):'unknown';}
+ if(/both teams to score|ambele echipe marcheaza|ambele marcheaza|\bgg\b|\bbtts\b/.test(text)){const scored=home>0&&away>0;return (yes||/\bgg\b/.test(text)||/yes|da/.test(selection))?(scored?'won':'lost'):(no||/no|nu|ng/.test(selection))?(!scored?'won':'lost'):'unknown';}
  const firstHalf=/prima repriza|first half|1st half|1a repriza|half time result/.test(text);
- if(/half.?time.?full.?time|ht\\/ft|pauza\\/.+final|pauza\\s*[-–]\\s*final/.test(text)){
+ if(/half.?time.?full.?time|ht\/ft|pauza\/.+final|pauza\s*[-–]\s*final/.test(text)){
   if(result.halfTimeHomeGoals===undefined||result.halfTimeAwayGoals===undefined)return 'unknown';
-  const pick=selection.match(/(1|x|2)\\s*[\\/\\-–>]\\s*(1|x|2)/i);
+  const pick=selection.match(/(1|x|2)\s*[\/\-–>]\s*(1|x|2)/i);
   if(!pick)return 'unknown';
   return pick[1].toLowerCase()===outcome(result.halfTimeHomeGoals,result.halfTimeAwayGoals)&&pick[2].toLowerCase()===outcome(home,away)?'won':'lost';
  }
  if(firstHalf){
   if(result.halfTimeHomeGoals===undefined||result.halfTimeAwayGoals===undefined)return 'unknown';
   const halfTotal=result.halfTimeHomeGoals+result.halfTimeAwayGoals;
-  const under=text.match(/(?:sub|under)\\s*(\\d+(?:[,.]\\d+)?)/),over=text.match(/(?:peste|over)\\s*(\\d+(?:[,.]\\d+)?)/);
+  const under=text.match(/(?:sub|under)\s*(\d+(?:[,.]\d+)?)/),over=text.match(/(?:peste|over)\s*(\d+(?:[,.]\d+)?)/);
   if(under||over){const n=Number((under||over)![1].replace(',','.'));return under?(halfTotal<n?'won':'lost'):(halfTotal>n?'won':'lost');}
   const pick=selection.match(/^(1|x|2|home|draw|away)$/);
   if(pick){const actual=outcome(result.halfTimeHomeGoals,result.halfTimeAwayGoals);const chosen=/^home$/.test(pick[1])?'1':/^draw$/.test(pick[1])?'x':/^away$/.test(pick[1])?'2':pick[1].toLowerCase();return chosen===actual?'won':'lost';}
   return 'unknown';
  }
- const double=/double chance|dubl[aă] [șs]ans[aă]|\\b1x\\b|\\bx2\\b|\\b12\\b/.test(text);
- if(double){const pick=selection.match(/\\b(1x|x2|12)\\b/i)?.[1]?.toLowerCase()||text.match(/\\b(1x|x2|12)\\b/i)?.[1]?.toLowerCase();if(!pick)return 'unknown';const actual=outcome(home,away);return (pick==='1x'&&actual!=='2'||pick==='x2'&&actual!=='1'||pick==='12'&&actual!=='x')?'won':'lost';}
- const under=text.match(/(?:sub|under)\\s*(\\d+(?:[,.]\\d+)?)/),over=text.match(/(?:peste|over)\\s*(\\d+(?:[,.]\\d+)?)/);
- if(under||over){const threshold=Number((under||over)![1].replace(',','.'));const teamMatch=text.match(/(?:goluri echipa|team total)\\s+(.+?)(?:\\s*[·|]|\\s+(?:sub|peste|under|over))/);const team=teamMatch?.[1]?.trim();const normalized=(v:string)=>v.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');const teamGoals=team?(normalized(team).includes(normalized(leg.fixture.home.toLowerCase()))?home:normalized(team).includes(normalized(leg.fixture.away.toLowerCase()))?away:undefined):total;if(teamGoals===undefined)return 'unknown';return under?(teamGoals<threshold?'won':'lost'):(teamGoals>threshold?'won':'lost');}
- const range=selection.match(/(\\d+)\\s*[-–]\s*(\\d+)/)||text.match(/(\\d+)\\s*[-–]\s*(\\d+)/);
+ const double=/double chance|dubl[aă] [șs]ans[aă]|\b1x\b|\bx2\b|\b12\b/.test(text);
+ if(double){const pick=selection.match(/\b(1x|x2|12)\b/i)?.[1]?.toLowerCase()||text.match(/\b(1x|x2|12)\b/i)?.[1]?.toLowerCase();if(!pick)return 'unknown';const actual=outcome(home,away);return (pick==='1x'&&actual!=='2'||pick==='x2'&&actual!=='1'||pick==='12'&&actual!=='x')?'won':'lost';}
+ const under=text.match(/(?:sub|under)\s*(\d+(?:[,.]\d+)?)/),over=text.match(/(?:peste|over)\s*(\d+(?:[,.]\d+)?)/);
+ if(under||over){const threshold=Number((under||over)![1].replace(',','.'));const teamMatch=text.match(/(?:goluri echipa|team total)\s+(.+?)(?:\s*[·|]|\s+(?:sub|peste|under|over))/);const team=teamMatch?.[1]?.trim();const normalized=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'');const teamGoals=team?(normalized(team).includes(normalized(leg.fixture.home.toLowerCase()))?home:normalized(team).includes(normalized(leg.fixture.away.toLowerCase()))?away:undefined):total;if(teamGoals===undefined)return 'unknown';return under?(teamGoals<threshold?'won':'lost'):(teamGoals>threshold?'won':'lost');}
+ const range=selection.match(/(\d+)\s*[-–]\s*(\d+)/)||text.match(/(\d+)\s*[-–]\s*(\d+)/);
  if(range&&/range|interval|goluri|total goals|total/.test(text)){const low=Number(range[1]),high=Number(range[2]);return total>=low&&total<=high?'won':'lost';}
- if(/\\b1x2\\b|match winner|rezultatul meciului|castigator meci|moneyline|winner/.test(text)){
-  const pick=selection||leg.market.split(/[·|[]/)[1]?.trim()||'';
+ if(/\b1x2\b|match winner|rezultatul meciului|castigator meci|moneyline|winner/.test(text)){
+  const pick=selection||leg.market.split(/[·|\[]/)[1]?.trim()||'';
   if(/egal|draw|remiza|^x$/.test(pick))return home===away?'won':'lost';
   if(/^1$|home|gazde/.test(pick)||pick.toLowerCase().includes(leg.fixture.home.toLowerCase()))return home>away?'won':'lost';
   if(/^2$|away|oaspeti/.test(pick)||pick.toLowerCase().includes(leg.fixture.away.toLowerCase()))return away>home?'won':'lost';
