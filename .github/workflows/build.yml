@@ -34,7 +34,7 @@ jobs:
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
-          source, count = re.subn(r'versionCode\s*=?\s*\\d+', f'versionCode {number}', source, count=1)
+          source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
           if count == 0:
               match = re.search(r'defaultConfig\s*\{', source)
               if not match:
