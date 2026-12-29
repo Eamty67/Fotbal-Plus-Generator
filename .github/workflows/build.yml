@@ -95,8 +95,11 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
           echo "$RESOURCES" | grep -q 'fotbal_plus_icon' || { echo "Imaginea 3D Fotbal Plus nu este inclusă în APK"; exit 1; }
-          echo "$RESOURCES" | grep -q 'mipmap/ic_launcher' || { echo "Resursa launcher ic_launcher lipsește din APK"; exit 1; }
-          echo "Verificat: APK semnat valid, identitate aplicație, versionCode și resursa launcher legată la imaginea 3D Fotbal Plus."
+          test -s "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" || { echo "Definiția adaptive launcher icon lipsește din surse"; exit 1; }
+          grep -q '<adaptive-icon' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Definiția adaptive icon este invalidă"; exit 1; }
+          grep -q '@mipmap/fotbal_plus_icon' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Adaptive icon nu indică imaginea 3D selectată"; exit 1; }
+          echo "$RESOURCES" | grep -q 'ic_launcher' || { echo "Resursa launcher ic_launcher lipsește din APK"; exit 1; }
+          echo "Verificat: APK semnat valid, identitate aplicație, versionCode, imaginea 3D și adaptive launcher icon incluse."
       - uses: actions/upload-artifact@v4
         with:
           name: fotbal-plus-generator-apk
