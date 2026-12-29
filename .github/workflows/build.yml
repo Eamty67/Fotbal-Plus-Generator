@@ -33,6 +33,27 @@ jobs:
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
+          # Pin debug signing to the exact certificate installed in build 181.
+          signing_block = """
+              signingConfigs {
+                  debug {
+                      storeFile rootProject.file("../.github/keys/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+          """
+          if "signingConfigs {" not in source:
+              match = re.search(r'(?m)^([ \\t]*)buildTypes[ \\t]*\\{', source)
+              if not match:
+                  raise SystemExit("Nu am găsit buildTypes pentru semnarea stabilă")
+              source = source[:match.start()] + signing_block + "\\n" + source[match.start():]
+          match = re.search(r'(?m)^([ \\t]*)buildTypes[ \\t]*\\{', source)
+          if not match:
+              raise SystemExit("Nu am găsit buildTypes")
+          if "signingConfig signingConfigs.debug" not in source:
+              source = source[:match.end()] + "\\n              debug { signingConfig signingConfigs.debug }\\n" + source[match.end():]
           number = int(os.environ["BUILD_NUMBER"])
           source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
           if count == 0:
@@ -91,7 +112,11 @@ jobs:
           test -n "$APKSIGNER" || { echo "apksigner nu a fost găsit"; exit 1; }
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           "$APKSIGNER" verify --verbose "$APK"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          CERT_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          echo "$CERT_OUTPUT"
+          ACTUAL_CERT="$(echo "$CERT_OUTPUT" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)"
+          EXPECTED_CERT="91f842c1d97ac3bde2b99e457bbd48993445c8abcdb02847b9b68861d777dead"
+          test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "Semnătură incompatibilă: $ACTUAL_CERT"; exit 1; }
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
           echo "$RESOURCES" | grep -q 'fotbal_plus_icon' || { echo "Imaginea 3D Fotbal Plus nu este inclusă în APK"; exit 1; }
