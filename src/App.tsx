@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Activity,ArrowLeft,BarChart3,CalendarDays,ChartNoAxesCombined,CircleHelp,Clock3,Flame,LayoutDashboard,ListChecks,Menu,RefreshCw,Search,Settings2,ShieldCheck,SlidersHorizontal,Sparkles,Ticket,TrendingUp,Trophy,X} from 'lucide-react';
-import {getFixtures,getRundownEvents,getFixtureAnalysis,getFixtureResult,type Fixture,type MatchAnalysis,type FixtureResult} from './api';
+import {getFixtures,getRundownEvents,getFixtureAnalysis,getFixtureResult,clearFixtureResultCache,type Fixture,type MatchAnalysis,type FixtureResult} from './api';
 import {Capacitor} from '@capacitor/core';
 import {readLearningSamples,saveLearningSamples,learningMetrics} from './analyst';
 import {App as CapacitorApp} from '@capacitor/app';
@@ -138,7 +138,7 @@ const evaluateLeg=(leg:Leg,result:FixtureResult):Leg['resultStatus']=>{
 };
 const verifySavedTickets=async()=>{
  const snapshot=readTickets();if(!snapshot.length){setVerificationMessage('Nu există bilete salvate pentru verificare.');return;}
- setVerifyingTickets(true);setVerificationMessage('Verific automat rezultatele meciurilor din biletele salvate...');
+ setVerifyingTickets(true);setVerificationMessage('Verific automat rezultatele meciurilor din biletele salvate...');clearFixtureResultCache();
  try{
   const cache=new Map<string,FixtureResult|null>();const updated=snapshot.map(t=>({...t,legs:t.legs.map(l=>({...l}))}));
   for(const t of updated){for(const leg of t.legs){
