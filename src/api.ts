@@ -25,28 +25,15 @@ function recentTeamForm(teamId:number,teamName:string,rows:any[]):TeamForm{const
 export async function getFixtureAnalysis(f:Fixture,key:string):Promise<MatchAnalysis>{if(!key)throw new Error('Pentru statistici, formă și cote detaliate este necesară cheia API-Football.');if(!f.providerFixtureId||!f.homeId||!f.awayId)throw new Error('Meciul provine din '+f.source+' și nu are ID-uri API-Football. Configurează API-Football pentru analiza completă.');const headers={'x-apisports-key':key};const request=async(url:string,name:string)=>readApiResponse(await fetchWithTimeout(url,{headers,cache:'no-store'}),name);const id=f.providerFixtureId;const jobs=await Promise.allSettled([request('https://v3.football.api-sports.io/fixtures/statistics?fixture='+id,'Statistici meci'),request('https://v3.football.api-sports.io/odds?fixture='+id,'Cote meci'),request('https://v3.football.api-sports.io/fixtures?team='+f.homeId+'&last=5&status=FT','Forma '+f.home),request('https://v3.football.api-sports.io/fixtures?team='+f.awayId+'&last=5&status=FT','Forma '+f.away)]);const warnings:string[]=[];const value=(i:number)=>{const x=jobs[i];if(x.status==='rejected'){warnings.push(x.reason instanceof Error?x.reason.message:String(x.reason));return null;}return x.value;};const stats=value(0),odds=value(1),home=value(2),away=value(3);const statistics=(stats?.response||[]).map((x:any)=>({teamId:x.team.id,teamName:x.team.name,items:(x.statistics||[]).map((s:any)=>({type:s.type,value:s.value??'—'}))}));const markets:(MatchAnalysis['markets'])=[];for(const entry of odds?.response||[])for(const bookmaker of entry.bookmakers||[])for(const bet of bookmaker.bets||[])for(const selection of bet.values||[]){const odd=Number(selection.odd);if(Number.isFinite(odd)&&odd>1)markets.push({bookmaker:bookmaker.name,market:bet.name,selection:String(selection.value)+(selection.handicap?' ('+selection.handicap+')':''),odd});}return {statistics,markets,homeForm:home?.response?recentTeamForm(f.homeId,f.home,home.response):null,awayForm:away?.response?recentTeamForm(f.awayId,f.away,away.response):null,warnings};}
 export async function getRundownEvents(date:string,key:string){
  if(!key.trim())throw new Error('Lipsește cheia TheRundown. Introdu cheia API V2 din contul tău.');
- const offset=new Date().getTimezoneOffset();
- // V2 requires one sport ID in the URL path; the former /sports/events? sport_ids=... route is obsolete.
- const sports=[10,11,12,13,14,15,16,17,18,19,34,44,45];
- const events:any[]=[];
- let firstError:unknown=null;
- for(let i=0;i<sports.length;i++){
-  if(i>0)await new Promise(resolve=>setTimeout(resolve,1100));
-  const sportId=sports[i];
-  const url='https://therundown.io/api/v2/sports/'+sportId+'/events/'+encodeURIComponent(date)+'?offset='+offset+'&market_ids=1,3,330&main_line=true&hide_closed=true';
-  try{
-   const r=await fetchWithTimeout(url,{headers:{'X-TheRundown-Key':key.trim(),'Accept':'application/json'},cache:'no-store'});
-   const payload=await readApiResponse(r,'TheRundown V2 (sport '+sportId+')');
-   if(Array.isArray(payload?.events))events.push(...payload.events);
-  }catch(error){
-   if(!firstError)firstError=error;
-   const message=error instanceof Error?error.message:String(error);
-   if(/HTTP 401|unauthorized|cheie.*invalid/i.test(message))throw new Error('TheRundown HTTP 401: cheia API este lipsă sau invalidă. Verifică cheia copiată din contul TheRundown; aplicația nu o poate repara automat.');
-   if(/HTTP 403/.test(message))throw new Error('TheRundown HTTP 403: planul contului nu permite accesul la aceste date.');
-  }
- }
- if(!events.length&&firstError)throw firstError instanceof Error?firstError:new Error(String(firstError));
- return {events};
+ // V2 supports one cross-sport request. The old loop made 13 calls,
+ // exceeded Free-plan rate limits and queried unrelated sports.
+ const offset=-new Date(date+'T12:00:00Z').getTimezoneOffset();
+ const sportIds='11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,34,44,45';
+ const url='https://therundown.io/api/v2/sports/events/'+encodeURIComponent(date)+'?sport_ids='+sportIds+'&offset='+offset+'&market_ids=1,3,330&main_line=true&hide_closed=true';
+ const response=await fetchWithTimeout(url,{headers:{'X-TheRundown-Key':key.trim(),'Accept':'application/json'},cache:'no-store'});
+ const payload=await readApiResponse(response,'TheRundown V2');
+ if(!Array.isArray(payload?.events))throw new Error('TheRundown V2: răspunsul nu conține lista de evenimente. Verifică accesul API și planul contului.');
+ return {events:payload.events};
 }
 
 export type FixtureResult={status:'FT'|'LIVE'|'PST'|'CANC'|'NS'|'UNKNOWN';homeGoals?:number;awayGoals?:number;halfTimeHomeGoals?:number;halfTimeAwayGoals?:number;source:string};
