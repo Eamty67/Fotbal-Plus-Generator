@@ -27,15 +27,17 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android existentă lipsește"; exit 1; }
-          keytool -list -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey >/dev/null
-          echo "Cheia Android permanentă a fost validată."
+          KEY_ALIAS="$(keytool -list -keystore .github/keys/debug.keystore -storepass android | awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+/, "", $1); print $1; exit}')"
+          test -n "$KEY_ALIAS" || { echo "Nu am găsit aliasul cheii de semnare"; exit 1; }
+          echo "FOTBAL_SIGNING_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "Aliasul cheii permanente a fost identificat: $KEY_ALIAS"
           cat >> android/app/build.gradle <<'GRADLE'
           android {
               signingConfigs {
                   stableDebug {
                       storeFile rootProject.file("../.github/keys/debug.keystore")
                       storePassword "android"
-                      keyAlias "androiddebugkey"
+                      keyAlias System.getenv("FOTBAL_SIGNING_ALIAS")
                       keyPassword "android"
                   }
               }
@@ -46,8 +48,6 @@ jobs:
               }
           }
           GRADLE
-          keytool -list -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey >/dev/null
-          echo "Semnarea debug este legată explicit de cheia permanentă."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -112,7 +112,7 @@ jobs:
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-          EXPECTED_CERT="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')"
+          EXPECTED_CERT="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android -alias "$FOTBAL_SIGNING_ALIAS" | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')"
           APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]')"
           test -n "$EXPECTED_CERT" && test "$EXPECTED_CERT" = "$APK_CERT" || { echo "EROARE: APK-ul nu este semnat cu cheia permanentă din .github/keys/debug.keystore"; exit 1; }
           test "$APK_CERT" = "4e79b14031e61c662a73eeb1f6a48aa73f8cf3de0bf183fa9ef0be4b10ca19fb" || { echo "EROARE: certificatul nu corespunde instalării funcționale build 171"; exit 1; }
