@@ -26,18 +26,8 @@ jobs:
         run: |
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
-          cp .github/keys/debug.keystore android/app/debug.keystore
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          test -s android/app/debug.keystore || { echo "Cheia Android nu a fost copiată în modulul aplicației"; exit 1; }
-          echo "Cheia versionată în repository este folosită explicit pentru semnarea APK-ului."
-          KEY_ALIAS="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android 2>keytool-error.txt | sed -n 's/^Alias name: //p' | head -n 1)"
-          if [ -z "$KEY_ALIAS" ]; then
-            echo "::error::Keystore-ul existent nu poate fi deschis cu parola configurată sau nu conține o cheie privată."
-            cat keytool-error.txt
-            exit 1
-          fi
-          export KEY_ALIAS
-          echo "Cheia Android existentă a fost deschisă. Alias detectat automat: $KEY_ALIAS."
+          echo "Cheia stabilă a fost instalată în locația standard Android; Gradle folosește semnarea debug implicită."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
