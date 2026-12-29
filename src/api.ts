@@ -27,8 +27,8 @@ export async function getRundownEvents(date:string,key:string){
  if(!key.trim())throw new Error('Lipsește cheia TheRundown. Introdu cheia API V2 din contul tău.');
  // V2 supports one cross-sport request. The old loop made 13 calls,
  // exceeded Free-plan rate limits and queried unrelated sports.
- const offset=-new Date(date+'T12:00:00Z').getTimezoneOffset();
- const sportIds='11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,34,44,45';
+ const offset=new Date(date+'T12:00:00').getTimezoneOffset();
+ const sportIds='11,12,13,14,15,16,17,18,19,33,34,44,45';
  const url='https://therundown.io/api/v2/sports/events/'+encodeURIComponent(date)+'?sport_ids='+sportIds+'&offset='+offset+'&market_ids=1,3,330&main_line=true&hide_closed=true';
  const response=await fetchWithTimeout(url,{headers:{'X-TheRundown-Key':key.trim(),'Accept':'application/json'},cache:'no-store'});
  const payload=await readApiResponse(response,'TheRundown V2');
