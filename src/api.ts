@@ -29,7 +29,7 @@ export async function getRundownEvents(date:string,key:string){
  // exceeded Free-plan rate limits and queried unrelated sports.
  const offset=new Date(date+'T12:00:00').getTimezoneOffset();
  const sportIds='11,12,13,14,15,16,17,18,19,33,34,44,45';
- const url='https://therundown.io/api/v2/sports/events/'+encodeURIComponent(date)+'?sport_ids='+sportIds+'&offset='+offset+'&market_ids=1,3,330&main_line=true&hide_closed=true';
+ const url='https://therundown.io/api/v2/sports/events/'+encodeURIComponent(date)+'?sport_ids='+sportIds+'&offset='+offset+'&hide_closed=true';
  const response=await fetchWithTimeout(url,{headers:{'X-TheRundown-Key':key.trim(),'Accept':'application/json'},cache:'no-store'});
  const payload=await readApiResponse(response,'TheRundown V2');
  if(!Array.isArray(payload?.events))throw new Error('TheRundown V2: răspunsul nu conține lista de evenimente. Verifică accesul API și planul contului.');
