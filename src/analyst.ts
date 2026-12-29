@@ -15,3 +15,28 @@ export function forecastFromRecent(home:{goalsFor:number;goalsAgainst:number;pla
  const total=hw+d+aw;const norm=(v:number)=>100*v/total;
  return {homeXg:hx,awayXg:ax,homeWin:norm(hw),draw:norm(d),awayWin:norm(aw),btts:100*btts,over15:100*o15,over25:100*o25,over35:100*o35,under25:100*(1-o25),topScores:scores.sort((x,y)=>y.p-x.p).slice(0,5).map(x=>({score:x.h+'-'+x.a,probability:x.p*100})),sampleLabel:'Model Poisson simplificat · ultimele '+home.played+'/'+away.played+' meciuri'};
 }
+
+
+export type LearningSample={id:string;createdAt:string;probability:number;outcome:0|1|null;market:string;league:string};
+const LEARNING_KEY='fp_learning_samples_v1';
+export function readLearningSamples():LearningSample[]{try{const rows=JSON.parse(localStorage.getItem(LEARNING_KEY)||'[]');return Array.isArray(rows)?rows.filter((x:any)=>x&&Number.isFinite(x.probability)&&x.probability>=0&&x.probability<=1):[]}catch{return []}}
+export function saveLearningSamples(rows:LearningSample[]){try{localStorage.setItem(LEARNING_KEY,JSON.stringify(rows.slice(-3000)))}catch(e){console.warn('Istoricul de învățare nu a putut fi salvat:',e)}}
+export function calibratedProbability(raw:number,samples:LearningSample[],market:string,league:string):number{
+ const recent=samples.filter(x=>x.outcome!==null&&Date.now()-Date.parse(x.createdAt)<=90*86400000);
+ const bucket=Math.floor(clamp(raw,0,1)*10);
+ const same=recent.filter(x=>Math.floor(clamp(x.probability,0,1)*10)===bucket);
+ const local=same.filter(x=>x.market===market);
+ const selected=local.length>=8?local:same;
+ if(!selected.length)return clamp(raw,0,1);
+ const wins=selected.reduce((s,x)=>s+(x.outcome===1?1:0),0);
+ const observed=(wins+2)/(selected.length+4);
+ const weight=selected.length/(selected.length+20);
+ return clamp(raw*(1-weight)+observed*weight,0.01,0.99);
+}
+export function learningMetrics(samples:LearningSample[]){
+ const settled=samples.filter(x=>x.outcome!==null&&Date.now()-Date.parse(x.createdAt)<=90*86400000);
+ if(!settled.length)return {count:0,accuracy:0,brier:0,days:90};
+ const accuracy=settled.filter(x=>((x.probability>=0.5)?1:0)===x.outcome).length/settled.length;
+ const brier=settled.reduce((s,x)=>s+Math.pow(x.probability-(x.outcome as number),2),0)/settled.length;
+ return {count:settled.length,accuracy:accuracy*100,brier,days:90};
+}
