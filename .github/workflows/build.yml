@@ -29,32 +29,8 @@ jobs:
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android existentă lipsește"; exit 1; }
           keytool -list -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey >/dev/null
           echo "Cheia Android permanentă a fost validată."
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("android/app/build.gradle")
-          source = path.read_text()
-          def block_bounds(text, token, start=0):
-              pos = text.find(token, start)
-              if pos < 0:
-                  raise SystemExit("Nu am găsit blocul Gradle: " + token)
-              opening = text.find("{", pos)
-              if opening < 0:
-                  raise SystemExit("Lipsește acolada pentru: " + token)
-              depth = 0
-              for i in range(opening, len(text)):
-                  if text[i] == "{":
-                      depth += 1
-                  elif text[i] == "}":
-                      depth -= 1
-                      if depth == 0:
-                          return opening, i
-              raise SystemExit("Bloc Gradle neînchis: " + token)
-          android_pos = source.find("android {")
-          if android_pos < 0:
-              raise SystemExit("Nu am găsit android { în build.gradle")
-          android_open = source.find("{", android_pos)
-          if "stableDebug" not in source:
-              source = source[:android_open + 1] + '''
+          cat >> android/app/build.gradle <<'GRADLE'
+          android {
               signingConfigs {
                   stableDebug {
                       storeFile rootProject.file("../.github/keys/debug.keystore")
@@ -63,29 +39,15 @@ jobs:
                       keyPassword "android"
                   }
               }
-              ''' + source[android_open + 1:]
-          build_open, build_close = block_bounds(source, "buildTypes")
-          debug_pos = source.find("debug {", build_open, build_close)
-          if debug_pos < 0:
-              source = source[:build_open + 1] + '''
+              buildTypes {
                   debug {
                       signingConfig signingConfigs.stableDebug
                   }
-              ''' + source[build_open + 1:]
-          else:
-              debug_open, debug_close = block_bounds(source, "debug", debug_pos)
-              if "signingConfig" not in source[debug_open:debug_close]:
-                  source = source[:debug_close] + '''
-                      signingConfig signingConfigs.stableDebug
-                  ''' + source[debug_close:]
-              else:
-                  source = source[:debug_open] + source[debug_open:debug_close].replace(
-                      "signingConfig signingConfigs.debug",
-                      "signingConfig signingConfigs.stableDebug"
-                  ) + source[debug_close:]
-          path.write_text(source)
-          print("Gradle debug semnează explicit cu .github/keys/debug.keystore")
-          PY
+              }
+          }
+          GRADLE
+          keytool -list -keystore .github/keys/debug.keystore -storepass android -alias androiddebugkey >/dev/null
+          echo "Semnarea debug este legată explicit de cheia permanentă."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
