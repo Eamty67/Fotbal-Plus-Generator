@@ -47,6 +47,7 @@ export async function getRundownEvents(date:string,key:string){
 
 export type FixtureResult={status:'FT'|'LIVE'|'PST'|'CANC'|'NS'|'UNKNOWN';homeGoals?:number;awayGoals?:number;halfTimeHomeGoals?:number;halfTimeAwayGoals?:number;source:string};
 const resultCache=new Map<string,Promise<Map<string,FixtureResult>>>();
+export function clearFixtureResultCache(){resultCache.clear();}
 const localFixtureDate=(value?:string)=>{if(!value)return '';const d=new Date(value);if(Number.isNaN(d.getTime()))return value.slice(0,10);return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Bucharest',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);};
 const resultKey=(date:string,home:string,away:string)=>date+'|'+cleanName(home)+'|'+cleanName(away);
 const resultStatus=(value:any):FixtureResult['status']=>{const s=String(value||'').toUpperCase();if(['FT','AET','PEN','FINISHED','FULL_TIME','FINAL'].includes(s)||s.includes('FULL_TIME')||s.includes('FINAL'))return 'FT';if(['1H','2H','HT','ET','LIVE','IN_PLAY','PAUSED'].includes(s)||s.includes('IN_PROGRESS')||s.includes('HALFTIME'))return 'LIVE';if(['PST','POSTPONED'].includes(s)||s.includes('POSTPON'))return 'PST';if(['CANC','CANCELLED','CANCELED','ABD','ABANDONED'].includes(s)||s.includes('CANCEL')||s.includes('ABANDON'))return 'CANC';if(['NS','SCHEDULED','TIMED'].includes(s))return 'NS';return 'UNKNOWN';};
