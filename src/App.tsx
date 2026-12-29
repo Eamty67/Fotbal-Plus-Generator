@@ -70,7 +70,22 @@ const makeTicket=()=>{
 };
 const openMatch=async(f:Fixture)=>{setSelectedFixture(f);setMatchAnalysis(null);setAnalysisError('');navigate('match-detail');setAnalysisLoading(true);try{const result=await getFixtureAnalysis(f,apiConfig.apiFootball);setMatchAnalysis(result);}catch(e){setAnalysisError(e instanceof Error?e.message:'Nu s-au putut încărca datele meciului.');}finally{setAnalysisLoading(false)}};
 const addManualPick=(market:string,odd:number)=>{if(!selectedFixture)return;setManualPicks(old=>old.some(x=>x.fixture.id===selectedFixture.id&&x.market===market)?old:[...old,{fixture:selectedFixture,market,odd}]);};
-const saveManualTicket=()=>{if(!manualPicks.length)return;const next:SavedTicket={id:Date.now().toString(),createdAt:new Date().toISOString(),legs:manualPicks,status:'pending'};setSavedTickets(old=>{const updated=[next,...old];localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});setManualPicks([]);navigate('tickets')};
+const saveManualTicket=()=>{
+ if(!manualPicks.length)return;
+ const now=Date.now(),createdAt=new Date(now).toISOString();
+ const samples=readLearningSamples();
+ const legs=manualPicks.map((pick,i)=>{
+  const raw=fairProbability(Object.entries(pick.fixture.odds||{}).map(([market,odd])=>({market,odd})),pick.market,pick.odd);
+  const probability=raw===null?null:raw/100;
+  const learningId=probability===null?undefined:now.toString()+'-manual-'+i;
+  return {...pick,...(probability===null?{}:{predictedProbability:calibratedProbability(probability,samples,pick.market,pick.fixture.league),learningId})};
+ });
+ const added=legs.flatMap((leg,i)=>leg.learningId&&leg.predictedProbability!==undefined?[{id:leg.learningId!,createdAt,probability:leg.predictedProbability!,outcome:null as null,market:leg.market,league:leg.fixture.league}]:[]);
+ saveLearningSamples([...samples,...added]);
+ const next:SavedTicket={id:now.toString(),createdAt,legs,status:'pending'};
+ setSavedTickets(old=>{const updated=[next,...old];localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});
+ setManualPicks([]);navigate('tickets')
+};
 const setTicketStatus=(id:string,status:SavedTicket['status'])=>setSavedTickets(old=>{const updated=old.map(t=>t.id===id?{...t,status}:t);localStorage.setItem('fp_saved_tickets',JSON.stringify(updated));return updated});
 const evaluateLeg=(leg:Leg,result:FixtureResult):Leg['resultStatus']=>{
  if(result.status==='PST'||result.status==='CANC')return 'void';
