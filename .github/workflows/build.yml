@@ -28,7 +28,7 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           echo "Verific cheia originală înainte de compilare..."
-          KEY_SHA="$(sha256sum "$HOME/.android/debug.keystore" | cut -d' ' -f1)"
+          KEY_SHA="$(git hash-object "$HOME/.android/debug.keystore")"
           test "$KEY_SHA" = "6d6038e0424d6970c643bcfad25d0df46cc1f009" || { echo "EROARE: fișierul keystore nu este cel arhivat pentru buildul 171"; exit 1; }
           KEY_CERT="$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | openssl dgst -sha256 | awk '{print $2}')"
           test "$KEY_CERT" = "4e79b14031e61c662a73eeb1f6a48aa73f8cf3de0bf183fa9ef0be4b10ca19fb" || { echo "EROARE: keystore-ul nu produce certificatul buildului 171"; exit 1; }
@@ -68,7 +68,7 @@ jobs:
                   }
               }
           '''
-          source, count = re.subn(r'android\\s*\\{', lambda m: m.group(0) + signing, source, count=1)
+          source, count = re.subn(r'android\s*\{', lambda m: m.group(0) + signing, source, count=1)
           if count == 0:
               raise SystemExit("Nu am găsit blocul android pentru configurarea semnării explicite")
           gradle.write_text(source)
