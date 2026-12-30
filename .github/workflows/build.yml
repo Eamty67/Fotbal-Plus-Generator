@@ -20,32 +20,13 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npx cap add android
-      - name: Use the existing Android signing key and increment app version
+      - name: Restore proven build 171 signing
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          test -s .github/keys/debug.keystore || { echo "Cheia Android existentă lipsește"; exit 1; }
-          KEY_ALIAS="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android | awk -F': ' '/Alias name:/ { alias=$2 } /Entry type: PrivateKeyEntry/ { print alias; exit }')"
-          test -n "$KEY_ALIAS" || { echo "Nu am găsit aliasul cheii de semnare"; keytool -list -v -keystore .github/keys/debug.keystore -storepass android; exit 1; }
-          echo "FOTBAL_SIGNING_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "Aliasul cheii permanente a fost identificat: $KEY_ALIAS"
-          cat >> android/app/build.gradle <<'GRADLE'
-          android {
-              signingConfigs {
-                  stableDebug {
-                      storeFile rootProject.file("../.github/keys/debug.keystore")
-                      storePassword "android"
-                      keyAlias System.getenv("FOTBAL_SIGNING_ALIAS")
-                      keyPassword "android"
-                  }
-              }
-              buildTypes {
-                  debug {
-                      signingConfig signingConfigs.stableDebug
-                  }
-              }
-          }
-          GRADLE
+          test -s .github/keys/debug.keystore
+          mkdir -p "$HOME/.android"
+          cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -56,14 +37,14 @@ jobs:
           if count == 0:
               match = re.search(r'defaultConfig\s*\{', source)
               if not match:
-                  raise SystemExit("Nu am găsit defaultConfig pentru versionCode")
-              source = source[:match.end()] + f'\\n        versionCode {number}' + source[match.end():]
+                  raise SystemExit("Nu am găsit defaultConfig")
+              source = source[:match.end()] + f'\n        versionCode {number}' + source[match.end():]
           source, count = re.subn(r'versionName\s*=?\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count == 0:
               match = re.search(r'defaultConfig\s*\{', source)
               if not match:
-                  raise SystemExit("Nu am găsit defaultConfig pentru versionName")
-              source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
+                  raise SystemExit("Nu am găsit defaultConfig")
+              source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number})")
           PY
@@ -110,11 +91,9 @@ jobs:
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-          EXPECTED_CERT="$(keytool -list -v -keystore .github/keys/debug.keystore -storepass android -alias "$FOTBAL_SIGNING_ALIAS" | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':')"
           APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]')"
-          test -n "$EXPECTED_CERT" && test "$EXPECTED_CERT" = "$APK_CERT" || { echo "EROARE: APK-ul nu este semnat cu cheia permanentă din .github/keys/debug.keystore"; exit 1; }
-          test "$APK_CERT" = "4e79b14031e61c662a73eeb1f6a48aa73f8cf3de0bf183fa9ef0be4b10ca19fb" || { echo "EROARE: certificatul nu corespunde instalării funcționale build 171"; exit 1; }
-          echo "Semnătura APK corespunde exact cheii permanente."
+          test "$APK_CERT" = "4e79b14031e61c662a73eeb1f6a48aa73f8cf3de0bf183fa9ef0be4b10ca19fb" || { echo "EROARE: certificatul nu corespunde buildului 171"; exit 1; }
+          echo "Semnătura APK corespunde exact certificatului build 171."
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
           echo "$RESOURCES" | grep -q 'fotbal_plus_icon' || { echo "Imaginea 3D Fotbal Plus nu este inclusă în APK"; exit 1; }
