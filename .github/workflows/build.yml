@@ -30,9 +30,17 @@ jobs:
           echo "Verific cheia originală înainte de compilare..."
           KEY_SHA="$(git hash-object "$HOME/.android/debug.keystore")"
           test "$KEY_SHA" = "6d6038e0424d6970c643bcfad25d0df46cc1f009" || { echo "EROARE: fișierul keystore nu este cel arhivat pentru buildul 171"; exit 1; }
-          KEY_CERT="$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | openssl dgst -sha256 | awk '{print $2}')"
-          test "$KEY_CERT" = "4e79b14031e61c662a73eeb1f6a48aa73f8cf3de0bf183fa9ef0be4b10ca19fb" || { echo "EROARE: keystore-ul nu produce certificatul buildului 171"; exit 1; }
-          echo "Cheia și certificatul buildului 171 confirmate."
+          EXPECTED_CERT="4e79b14031e61c662a73eeb1f6a48aa73f8cf3de0bf183fa9ef0be4b10ca19fb"
+          KEY_ALIAS=""
+          while IFS= read -r alias; do
+            [ -n "$alias" ] || continue
+            cert="$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias "$alias" 2>/dev/null | openssl dgst -sha256 | awk '{print $2}')"
+            echo "Alias verificat: $alias -> $cert"
+            if [ "$cert" = "$EXPECTED_CERT" ]; then KEY_ALIAS="$alias"; break; fi
+          done < <(keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android 2>/dev/null | sed -n 's/^\\([^,]*\\),.*/\\1/p')
+          test -n "$KEY_ALIAS" || { echo "EROARE: niciun alias din keystore nu corespunde certificatului buildului 171"; keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android; exit 1; }
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "Cheia și certificatul buildului 171 confirmate; alias=$KEY_ALIAS."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -58,7 +66,7 @@ jobs:
                   debug {
                       storeFile file(System.getProperty("user.home") + "/.android/debug.keystore")
                       storePassword "android"
-                      keyAlias "androiddebugkey"
+                      keyAlias System.getenv("KEY_ALIAS")
                       keyPassword "android"
                   }
               }
