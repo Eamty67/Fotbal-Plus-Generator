@@ -34,7 +34,7 @@ function App(){
  const teams=useMemo(()=>teamNames(history),[history]);
  const profiles=useMemo(()=>teams.map(t=>buildTeamProfile(t,history)),[teams,history]);
  const profile=useMemo(()=>profiles.find(p=>p.team===selectedTeam),[profiles,selectedTeam]);
- const analysis=useMemo(()=>fixtures.length&&history.length?analyzeWithOwnEngine(fixtures,history):results,[fixtures,history,results]);
+ const analysis=useMemo(()=>fixtures.length>0&&history.length>0?analyzeWithOwnEngine(fixtures,history):results,[fixtures,history,results]);
  const resultFor=(id:number,market:string)=>analysis.find(r=>r.fixtureId===id&&r.market===market);
  const loadData=async()=>{setBusy(true);setNotice("Se descarcă meciurile și istoricul disponibil…");try{const rows=await getUpcomingFixtures();setFixtures(rows);if(apis.apiFootball.trim()){const hist=await loadTeamHistory(rows);setHistory(hist);save("bmotor_history",hist);const a=analyzeWithOwnEngine(rows,hist);setResults(a);setNotice(rows.length+" meciuri încărcate; "+hist.length+" rezultate istorice verificate.");}else setNotice(rows.length+" meciuri încărcate. Adaugă cheia API-Football pentru istoricul detaliat și analiza statistică.");}catch(e){setNotice(e instanceof Error?e.message:"Nu s-au putut încărca datele.");}finally{setBusy(false);}};
  useEffect(()=>{if(!fixtures.length&&history.length){setResults([])}},[]);
