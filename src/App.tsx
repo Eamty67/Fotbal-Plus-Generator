@@ -157,7 +157,18 @@ function App(){
  function setTicketStatus(ticketIndex:number,pickIndex:number,status:'pending'|'lost'|'won'){T(v=>v.map((ticket,i)=>i===ticketIndex?ticket.map((pick,n)=>n===pickIndex?{...pick,status}:pick):ticket));}
  function ticketOdds(items:Pick[]){return items.reduce((total,p)=>total*p.odd,1);}
  function ticketProbability(items:Pick[]){if(!items.length||items.some(p=>typeof p.probability!=='number'||p.probability<0||p.probability>100))return null;return items.reduce((total,p)=>total*(p.probability!/100),1)*100;}
- function generateTicket(index:number){const sorted=[...allOdds.filter(o=>allowedOdd(o))].sort((a,b)=>b.odd-a.odd).slice(index*8,index*8+8);T(v=>v.map((t,i)=>i===index?sorted.map(o=>({match:o.match,market:o.market,selection:o.selection,odd:o.odd,probability:o.probability,probabilitySource:o.probabilitySource,status:'pending' as const})):t));}
+ function generateTicket(index:number){
+  const best=new Map<string,Pick>();
+  for(const o of allOdds){
+   if(!allowedOdd(o)||!/(match winner|1x2|match result|full.?time result|rezultatul meciului|rezultatul final)/i.test(o.market)||typeof o.probability!=='number'||o.probability<=0||o.probability>100)continue;
+   const p:Pick={match:o.match,market:'Rezultatul meciului (1X2)',selection:o.selection,odd:o.odd,probability:o.probability,probabilitySource:o.probabilitySource,status:'pending'};
+   const old=best.get(o.match.id);
+   if(!old||p.probability!>old.probability!||(p.probability===old.probability&&p.odd<old.odd))best.set(o.match.id,p);
+  }
+  const picks=[...best.values()].sort((a,b)=>(b.probability||0)-(a.probability||0)||a.odd-b.odd).slice(0,15);
+  if(picks.length<10){LM('Generatorul a găsit doar '+picks.length+' meciuri distincte cu cote și probabilități reale de la furnizor. Nu completează artificial biletul.');return;}
+  T(v=>v.map((t,i)=>i===index?picks:t));LM('Biletul '+(index+1)+' a fost generat cu '+picks.length+' meciuri, pe baza probabilităților API.');
+}
 
  const back=()=>S('Meciuri');
  return <div className="app">
