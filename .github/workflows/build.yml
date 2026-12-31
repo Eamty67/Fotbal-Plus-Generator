@@ -27,14 +27,23 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
-          echo "Keystore stabil verificat. Configurez explicit semnarea buildului debug cu această cheie."
+          # Alias names are case-sensitive; discover the stored alias instead of guessing it.
+          KEY_INFO="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android 2>&1)" || {
+            echo "EROARE: cheia existentă nu poate fi deschisă cu parola debug standard."
+            echo "$KEY_INFO"
+            exit 1
+          }
+          KEY_ALIAS="$(printf '%s\n' "$KEY_INFO" | sed -n 's/^Alias name: //p' | head -n 1)"
+          test -n "$KEY_ALIAS" || { echo "EROARE: aliasul cheii nu a putut fi identificat."; exit 1; }
+          echo "Keystore stabil verificat. Alias detectat: $KEY_ALIAS"
+          export KEY_ALIAS
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
+          key_alias = os.environ["KEY_ALIAS"]
           source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
           if count == 0:
               match = re.search(r'defaultConfig\s*\{', source)
