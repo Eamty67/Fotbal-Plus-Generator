@@ -96,8 +96,8 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]')"
-          test "$APK_CERT" = "4e79b14031e61c662a73eeb1f6a48aa73f8cf3de0bf183fa9ef0be4b10ca19fb" || { echo "EROARE: certificatul nu corespunde buildului 171"; exit 1; }
-          echo "Semnătura APK corespunde exact certificatului build 171."
+          test "$APK_CERT" = "0a65131a971ed40a709043bb1efd4a737b5358d38bd4705b50a17868c8a88e9a" || { echo "EROARE: certificatul nu corespunde cheii persistente Fotbal Plus 2"; exit 1; }
+          echo "Semnătura APK corespunde exact cheii persistente configurate Fotbal Plus 2."
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
           test -s "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" || { echo "Definiția adaptive launcher icon lipsește din surse"; exit 1; }
