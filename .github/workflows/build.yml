@@ -94,8 +94,15 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]')"
-          KEY_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-          test -n "$KEY_CERT" || { echo "Nu am putut citi certificatul cheii stabile"; exit 1; }
+          KEYTOOL_REPORT="$RUNNER_TEMP/stable-keystore-report.txt"
+          if ! keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android > "$KEYTOOL_REPORT" 2>&1; then
+            cat "$KEYTOOL_REPORT"
+            echo "EROARE: keystore-ul stabil nu poate fi deschis cu parola configurată pentru semnarea Android."
+            exit 1
+          fi
+          cat "$KEYTOOL_REPORT" | grep -E 'Alias name:|SHA256:|SHA-256:' || true
+          KEY_CERT="$(awk -F': ' '/SHA256:|SHA-256:/ {gsub(/:/, "", $2); print tolower($2); exit}' "$KEYTOOL_REPORT" | tr -d '[:space:]')"
+          test -n "$KEY_CERT" || { echo "EROARE: keytool a deschis keystore-ul, dar nu a returnat amprenta SHA-256 a certificatului."; exit 1; }
           test "$APK_CERT" = "$KEY_CERT" || { echo "EROARE: certificatul APK nu corespunde cheii stabile din acest proiect"; exit 1; }
           echo "Semnătura APK corespunde cheii stabile a proiectului; verificare independentă de buildurile anterioare."
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
