@@ -10,9 +10,51 @@ async function apiPost(url:string,data:any){const r=await CapacitorHttp.post({ur
 const days=Array.from({length:3},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d});
 const iso=(d:Date)=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const fmt=(s:string)=>new Date(s).toLocaleString('ro-RO',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const isExcludedMarket=(market:string,selection='')=>/(correct\s*score|exact\s*score|scor\s*corect|handicap|spread|asian|\bhcp\b)/i.test(String(market||'')+' '+String(selection||''));
-const isGoalRangeMarket=(market:string)=>/(goal\s*range|goals?\s*range|total\s*goals?\s*range|multigol|interval\s*(de\s*)?goluri)/i.test(String(market||''));
-const allowedOdd=(odd:Odd)=>!isExcludedMarket(odd.market,odd.selection);
+const SUPPORTED_MARKET_GROUPS=[
+ 'Rezultat final 1X2','Pauză/Final 1X2','Câștigător prima repriză 1X2','Câștigător repriza a doua 1X2',
+ 'Goluri total 1–3','Goluri total 1–4','Goluri total 1–5','Goluri total 1–6','Goluri total 2–3','Goluri total 2–4','Goluri total 2–6','Goluri total 3–5','Goluri total 3–6',
+ 'Ambele echipe marchează','Ambele echipe nu marchează','Goluri gazde 1–3','Goluri oaspeți 1–3',
+ 'Goluri prima repriză 1–3','Goluri prima repriză 2–4','Goluri prima repriză 3–5',
+ 'Goluri repriza a doua 1–3','Goluri repriza a doua 2–4','Goluri repriza a doua 3–5',
+ 'Cartonașe gazde 1–3','Cartonașe gazde 1–5','Cartonașe gazde 1–7',
+ 'Cartonașe oaspeți 1–3','Cartonașe oaspeți 1–5','Cartonașe oaspeți 1–7',
+ 'Cornere total/echipe'
+] as const;
+const isExcludedMarket=(market:string,selection='')=>/(correct\\s*score|exact\\s*score|scor\\s*corect|handicap|spread|asian|\\bhcp\\b|player\\s*cards|cartonașe?\\s*jucător)/i.test(String(market||'')+' '+String(selection||''));
+const isGoalRangeMarket=(market:string)=>/(goal\\s*range|goals?\\s*range|total\\s*goals?\\s*range|multigol|interval\\s*(de\\s*)?goluri|band)/i.test(String(market||''));
+const allowedOdd=(odd:Odd)=>{
+ const market=String(odd.market||'').toLowerCase(),selection=String(odd.selection||'').toLowerCase();
+ if(isExcludedMarket(market,selection))return false;
+ const combined=market+' '+selection;
+ const result=/match winner|match result|full.?time result|1x2|rezultatul (?:final|meciului)|winner/i.test(market);
+ const half=/first half|1st half|half.?time|prima repriză/i.test(market);
+ const second=/second half|2nd half|repriza a doua/i.test(market);
+ const psf=/half.?time.?full.?time|ht\\s*[/&-]\\s*ft|pauză.?final/i.test(market);
+ const btts=/both teams|btts|ambele echipe/i.test(market);
+ const goals=/goal|goluri|multigol|over.?under/i.test(market);
+ const cards=/card|cartonaș/i.test(market);
+ const corners=/corner|cornere/i.test(market);
+ if(result&&!half&&!second&&!psf)return /^(1|x|2|home|draw|away|gazde|oaspeți|egal)$/i.test(selection)||/match winner|match result|full.?time result|1x2|rezultatul/i.test(market);
+ if(psf)return true;
+ if((half||second)&&/winner|result|câștigător|rezultat/i.test(market))return /^(1|x|2|home|draw|away|gazde|oaspeți|egal)$/i.test(selection);
+ if(btts)return /^(yes|no|da|nu|gg|ng)$/i.test(selection)||/both teams to score|btts/i.test(market);
+ if(goals){
+  const range=combined.match(/(\\d+)\\s*[-–]\\s*(\\d+)/);
+  if(!range)return false;
+  const pair=range[1]+'-'+range[2];
+  const allowed=['1-3','1-4','1-5','1-6','2-3','2-4','2-6','3-5','3-6'];
+  if(half||second)return ['1-3','2-4','3-5'].includes(pair);
+  return allowed.includes(pair);
+ }
+ if(cards||corners){
+  const range=combined.match(/(\\d+)\\s*[-–]\\s*(\\d+)/);
+  if(!range)return false;
+  const pair=range[1]+'-'+range[2];
+  if(cards)return ['1-3','1-5','1-7'].includes(pair);
+  return ['1-3','1-5','1-7','2-4','3-5','3-6','4-6','5-7','6-8','7-9','8-10'].includes(pair);
+ }
+ return false;
+};
 const roText=(value:string)=>{
  const raw=String(value??'').trim(); if(!raw)return raw;
  const key=raw.toLowerCase().replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();
