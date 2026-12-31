@@ -27,7 +27,8 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          echo "Cheia stabilă a fost instalată în locația standard Android; Gradle folosește semnarea debug implicită."
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          echo "Keystore stabil verificat. Configurez explicit semnarea buildului debug cu această cheie."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -46,8 +47,25 @@ jobs:
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
               source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
+          marker = re.search(r'(?m)^(\\s*)buildTypes\\s*\\{', source)
+          if not marker:
+              raise SystemExit("Nu am găsit buildTypes în android/app/build.gradle")
+          indent = marker.group(1)
+          signing = (
+              indent + 'signingConfigs {\\n' +
+              indent + '    debug {\\n' +
+              indent + '        storeFile file(System.getenv("HOME") + "/.android/debug.keystore")\\n' +
+              indent + '        storePassword "android"\\n' +
+              indent + '        keyAlias "androiddebugkey"\\n' +
+              indent + '        keyPassword "android"\\n' +
+              indent + '    }\\n' +
+              indent + '}\\n'
+          )
+          source = source[:marker.start()] + signing + source[marker.start():]
+          marker = re.search(r'(?m)^(' + re.escape(indent) + r'buildTypes\\s*\\{)', source)
+          source = source[:marker.end()] + '\\n' + indent + '    debug { signingConfig signingConfigs.debug }' + source[marker.end():]
           gradle.write_text(source)
-          print(f"Android version: 1.0.{number} ({number})")
+          print(f"Android version: 1.0.{number} ({number}); explicit debug signing configured")
           PY
       - run: npx cap sync android
       - name: Install selected 3D Fotbal Plus icon
@@ -85,6 +103,7 @@ jobs:
       - name: Verify APK signature, package version and launcher icon
         env:
           BUILD_NUMBER: ${{ github.run_number }}
+          EXPECTED_CERT_SHA256: 6e65fb5e7de38700c62c1b70b9edeba44ef0e9b7a8518f879d28e7acb41d54c4
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
@@ -92,7 +111,8 @@ jobs:
           test -n "$APKSIGNER" || { echo "apksigner nu a fost găsit"; exit 1; }
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           "$APKSIGNER" verify --verbose "$APK"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT_SHA256" /tmp/apk-signature.txt || { echo "EROARE: APK semnat cu alt certificat decât buildul instalat (build 264)."; exit 1; }
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
           test -s "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" || { echo "Definiția adaptive launcher icon lipsește din surse"; exit 1; }
