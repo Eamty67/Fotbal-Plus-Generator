@@ -45,15 +45,15 @@ jobs:
               }
           """
           if "stableDebug" not in source:
-              android_match = re.search(r"android\\s*\\{", source)
+              android_match = re.search(r"android\s*\{", source)
               if not android_match:
                   raise SystemExit("Nu am găsit blocul android în build.gradle")
-              source = source[:android_match.end()] + "\\n" + signing + source[android_match.end():]
-          build_types = re.search(r"buildTypes\\s*\\{", source)
+              source = source[:android_match.end()] + "\n" + signing + source[android_match.end():]
+          build_types = re.search(r"buildTypes\s*\{", source)
           if not build_types:
               raise SystemExit("Nu am găsit buildTypes în build.gradle")
-          if not re.search(r"debug\\s*\\{[^}]*signingConfig\\s+signingConfigs\\.stableDebug", source, re.S):
-              source = source[:build_types.end()] + '\\n            debug { signingConfig signingConfigs.stableDebug }' + source[build_types.end():]
+          if not re.search(r"debug\s*\{[^}]*signingConfig\s+signingConfigs\.stableDebug", source, re.S):
+              source = source[:build_types.end()] + '\n            debug { signingConfig signingConfigs.stableDebug }' + source[build_types.end():]
           key = Path(".github/keys/debug.keystore")
           if not key.is_file() or key.stat().st_size == 0:
               raise SystemExit("Cheia stabilă lipsește")
