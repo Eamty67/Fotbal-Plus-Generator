@@ -1,5 +1,10 @@
 import type { EngineResult, Fixture } from "./types";
-/** Motor determinist separat. Nu inventează cote sau statistici lipsă; până la conectarea istoricului valid returnează explicit lipsa datelor. */
-export function analyzeWithOwnEngine(fixtures: Fixture[]): EngineResult[] {
-  return fixtures.map(f => ({ fixtureId: f.id, market: "Date insuficiente", selection: "Necesită istoric verificat", probability: 0, source: "propriu", explanation: "Motorul propriu nu publică probabilități până când nu are statistici istorice verificabile pentru ambele echipe." }));
+import { analyzeWithOwnEngine as analyze } from "./statistici";
+import type { HistoricalMatch } from "./statistici";
+
+/** Motorul propriu rămâne independent de SofaScore și nu inventează statistici sau cote. */
+export function analyzeWithOwnEngine(fixtures: Fixture[], history: HistoricalMatch[] = []): EngineResult[] {
+  return analyze(fixtures, history);
 }
+
+export type { HistoricalMatch } from "./statistici";
