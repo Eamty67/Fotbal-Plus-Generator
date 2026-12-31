@@ -1,8 +1,10 @@
 import {useEffect,useMemo,useState} from 'react';
+import {CapacitorHttp} from '@capacitor/core';
 import {Activity,CalendarDays,ChartNoAxesCombined,House,Ticket,Settings,RefreshCw,Trash2,ChevronLeft,ShieldCheck,Plus,CheckCircle2,Circle} from 'lucide-react';
 type Odd={market:string;selection:string;odd:number;source:string};
 type Match={id:string;home:string;away:string;league:string;date:string;odds:Odd[]};
 type Pick={match:Match;market:string;selection:string;odd:number};
+async function apiGet(url:string,headers:Record<string,string>={}){const r=await CapacitorHttp.get({url,headers,connectTimeout:20000, readTimeout:20000});if(r.status<200||r.status>=300)throw Error('HTTP '+r.status);return r.data;}
 const days=Array.from({length:3},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d});
 const iso=(d:Date)=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const fmt=(s:string)=>new Date(s).toLocaleString('ro-RO',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -19,16 +21,16 @@ function App(){
    let url='',headers:Record<string,string>={};
    if(id==='apiFootball'){url='https://v3.football.api-sports.io/status';headers={'x-apisports-key':key};}
    else if(id==='footballData'){url='https://api.football-data.org/v4/competitions';headers={'X-Auth-Token':key};}
-   else {TR(v=>({...v,[id]:'Test indisponibil: endpoint-ul TheRundown configurat anterior răspunde HTTP 404. Nu îl declarăm conectat până nu avem endpoint-ul și documentația corectă.'}));return;}
-   const r=await fetch(url,{headers});if(!r.ok)throw Error('HTTP '+r.status);
-   await r.json();TR(v=>({...v,[id]:'Conectare reușită. API-ul a răspuns valid.'}));
+   else {url='https://therundown.io/api/v2/sports/11/dates';headers={'X-TheRundown-Key':key};}
+   await apiGet(url,headers);TR(v=>({...v,[id]:'Conectare reușită. Răspuns valid de la API.'}));
   }catch(e){TR(v=>({...v,[id]:'Eroare: '+String(e)}));}
  }
  async function load(){
   B(true);Q('Se caută meciuri…');const found:Match[]=[];const errors:string[]=[];
   for(const dt of days){const date=iso(dt);
-   if(keys.apiFootball){try{const r=await fetch('https://v3.football.api-sports.io/fixtures?date='+date,{headers:{'x-apisports-key':keys.apiFootball}});if(!r.ok)throw Error('API-Football HTTP '+r.status);const j=await r.json();for(const x of j.response||[])found.push({id:'af-'+x.fixture.id,home:x.teams.home.name,away:x.teams.away.name,league:x.league.name,date:x.fixture.date,odds:[]});}catch(e){errors.push(String(e));}}
-   if(keys.footballData){try{const r=await fetch('https://api.football-data.org/v4/matches?dateFrom='+date+'&dateTo='+date,{headers:{'X-Auth-Token':keys.footballData}});if(!r.ok)throw Error('Football-Data HTTP '+r.status);const j=await r.json();for(const x of j.matches||[])found.push({id:'fd-'+x.id,home:x.homeTeam.name,away:x.awayTeam.name,league:x.competition.name,date:x.utcDate,odds:[]});}catch(e){errors.push(String(e));}}
+   if(keys.apiFootball){try{const j=await apiGet('https://v3.football.api-sports.io/fixtures?date='+date,{'x-apisports-key':keys.apiFootball});for(const x of j.response||[])found.push({id:'af-'+x.fixture.id,home:x.teams.home.name,away:x.teams.away.name,league:x.league.name,date:x.fixture.date,odds:[]});}catch(e){errors.push(String(e));}}
+   if(keys.footballData){try{const j=await apiGet('https://api.football-data.org/v4/matches?dateFrom='+date+'&dateTo='+date,{'X-Auth-Token':keys.footballData});for(const x of j.matches||[])found.push({id:'fd-'+x.id,home:x.homeTeam.name,away:x.awayTeam.name,league:x.competition.name,date:x.utcDate,odds:[]});}catch(e){errors.push(String(e));}}
+   if(keys.rundown){try{const sportIds='10,11,12,13,14,15,16,17,19,34,44,45';const url='https://therundown.io/api/v2/sports/events/'+date+'?offset='+(-new Date().getTimezoneOffset())+'&sport_ids='+sportIds+'&market_ids=1,3&affiliate_ids=19,22,23&main_line=true&hide_closed=true';const j=await apiGet(url,{'X-TheRundown-Key':keys.rundown});for(const x of j.events||[]){const teams=x.teams||[];const home=teams.find((t:any)=>t.is_home)?.name||teams[1]?.name||'Gazde';const away=teams.find((t:any)=>t.is_home===false||t.is_away)?.name||teams[0]?.name||'Oaspeți';const odds:Odd[]=[];for(const market of x.markets||[])for(const participant of market.participants||[])for(const line of participant.lines||[])for(const [book,p] of Object.entries(line.prices||{}) as any){if(p?.price==null||p.closed_at)continue;const raw=Number(p.price);const dec=raw>0?1+raw/100:1+100/Math.abs(raw);if(dec>1)odds.push({market:market.name+(line.value?' '+line.value:''),selection:participant.name||'',odd:dec,source:'TheRundown V2'});}found.push({id:'rd-'+x.event_id,home,away,league:x.schedule?.league_name||x.sport_name||'TheRundown',date:x.event_date||x.schedule?.event_date||date+'T12:00:00Z',odds});}}catch(e){errors.push('TheRundown: '+String(e));}}
   }
   const unique=[...new Map(found.map(x=>[x.home+'|'+x.away+'|'+x.date.slice(0,10),x])).values()];M(unique);Q(unique.length?'Meciuri găsite: '+unique.length+'. Cotele vor apărea doar când un furnizor de cote le returnează.':errors.join(' • ')||'Nu au fost găsite meciuri. Verifică API-urile.');B(false);
  }
