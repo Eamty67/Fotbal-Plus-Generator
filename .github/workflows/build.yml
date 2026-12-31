@@ -31,7 +31,8 @@ jobs:
             <path android:fillColor="#00000000" android:strokeColor="#F4FFF9" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M24,14l8,6 -3,10h-10l-3,-10z M16,20l-7,-2 M18,30l-7,3 M32,30l7,3 M32,20l7,-2 M24,30v9"/>
           </vector>
           EOF
-          sed -i 's|@mipmap/ic_launcher|@drawable/ic_bmotor_launcher|g' android/app/src/main/AndroidManifest.xml
+          cp android/app/src/main/res/drawable/ic_bmotor_launcher.xml android/app/src/main/res/drawable/ic_bmotor_launcher_round.xml
+          sed -i 's|@mipmap/ic_launcher_round|@drawable/ic_bmotor_launcher_round|g; s|@mipmap/ic_launcher|@drawable/ic_bmotor_launcher|g' android/app/src/main/AndroidManifest.xml
       - name: Build APK
         run: |
           cd android
