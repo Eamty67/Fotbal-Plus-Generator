@@ -27,25 +27,30 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          echo "Se păstrează cheia Git originală."
+          echo "Cheia originală este copiată în locația standard; se păstrează semnarea debug implicită, ca în buildul funcțional 277."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
-          source, count = re.subn(r'versionCode\\s*=?\\s*\\d+', f'versionCode {number}', source, count=1)
+          source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\\s*\\{', source)
-              if not match: raise SystemExit("Nu am găsit defaultConfig")
-              source = source[:match.end()] + f'\\n        versionCode {number}' + source[match.end():]
-          source, count = re.subn(r'versionName\\s*=?\\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
+              match = re.search(r'defaultConfig\s*\{', source)
+              if not match:
+                  raise SystemExit("Nu am găsit defaultConfig pentru versionCode")
+              source = source[:match.end()] + f'\n        versionCode {number}' + source[match.end():]
+          source, count = re.subn(r'versionName\s*=?\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\\s*\\{', source)
-              if not match: raise SystemExit("Nu am găsit defaultConfig")
-              source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
+              match = re.search(r'defaultConfig\s*\{', source)
+              if not match:
+                  raise SystemExit("Nu am găsit defaultConfig pentru versionName")
+              source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
+          # Force Gradle to use the exact keystore committed in Git, not runner defaults.
           if "signingConfigs {" not in source:
-              source, count = re.subn(r"(android\\s*\\{)", """\\1
+              source, count = re.subn(
+                  r"(android\s*\{)",
+                  """\\1
               signingConfigs {
                   debug {
                       storeFile rootProject.file("../.github/keys/debug.keystore")
@@ -54,24 +59,29 @@ jobs:
                       keyPassword "android"
                   }
               }
-              """, source, count=1)
-              if count != 1: raise SystemExit("Nu am găsit blocul android")
-          if re.search(r"debug\\s*\\{[^}]*signingConfig", source, re.S) is None:
-              match = re.search(r'buildTypes\\s*\\{', source)
-              if not match: raise SystemExit("Nu am găsit buildTypes")
-              source = source[:match.end()] + "\\n        debug { signingConfig signingConfigs.debug }" + source[match.end():]
+              """,
+                  source,
+                  count=1
+              )
+              if count != 1:
+                  raise SystemExit("Nu am găsit blocul android pentru configurarea cheii Git")
+          if re.search(r"debug\s*\{[^}]*signingConfig", source, re.S) is None:
+              match = re.search(r"buildTypes\s*\{", source)
+              if not match:
+                  raise SystemExit("Nu am găsit buildTypes pentru semnarea debug")
+              source = source[:match.end()] + "\n        debug { signingConfig signingConfigs.debug }" + source[match.end():]
           gradle.write_text(source)
-          print(f"Android version 1.0.{number} ({number}); original Git keystore")
+          print(f"Android version: 1.0.{number} ({number}); using committed Git keystore explicitly")
           PY
       - run: npx cap sync android
-      - name: Install selected Fotbal Plus icon
+      - name: Install selected 3D Fotbal Plus icon
         run: |
           ICON="assets/fotbal-plus-icon.jpg"
-          test -s "$ICON" || { echo "Imaginea oficială lipsește"; exit 1; }
+          test -s "$ICON" || { echo "Imaginea oficială Fotbal Plus lipsește"; exit 1; }
           RES="android/app/src/main/res"
           for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p "$RES/mipmap-$density"
-            rm -f "$RES/mipmap-$density"/ic_launcher.*
+            rm -f "$RES/mipmap-$density"/ic_launcher.* "$RES/mipmap-$density"/ic_launcher_round.*
             cp "$ICON" "$RES/mipmap-$density/ic_launcher.jpg"
             cp "$ICON" "$RES/mipmap-$density/ic_launcher_round.jpg"
           done
@@ -86,12 +96,17 @@ jobs:
           </adaptive-icon>
           EOF
           cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
-      - name: Build debug APK
+      - name: Build debug APK (retry Maven rate limits)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-      - name: Verify APK signature and package identity
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt $attempt/4"
+            ./gradlew assembleDebug --no-daemon && exit 0
+            if [ "$attempt" -lt 4 ]; then sleep $((attempt * 20)); fi
+          done
+          exit 1
+      - name: Verify APK signature, package version and launcher icon
         env:
           BUILD_NUMBER: ${{ github.run_number }}
           EXPECTED_CERT_SHA256: 34cb594a0494ce57d098f74015e9a413ee5a7cc8978d15145d397eeabe2c577b
@@ -99,10 +114,18 @@ jobs:
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$APKSIGNER" || { echo "apksigner nu a fost găsit"; exit 1; }
+          test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
+          "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
-          grep -F "certificate SHA-256 digest: $EXPECTED_CERT_SHA256" /tmp/apk-signature.txt
+          grep -F "certificate SHA-256 digest: $EXPECTED_CERT_SHA256" /tmp/apk-signature.txt || { echo "EROARE: APK semnat cu alt certificat decât buildul funcțional 277."; exit 1; }
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
-          echo "Semnătură și identitate verificate."
+          RESOURCES="$("$AAPT" dump resources "$APK")"
+          test -s "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" || { echo "Definiția adaptive launcher icon lipsește din surse"; exit 1; }
+          grep -q '<adaptive-icon' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Definiția adaptive icon este invalidă"; exit 1; }
+          grep -q '@mipmap/ic_launcher' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Adaptive icon nu indică imaginea 3D selectată"; exit 1; }
+          echo "$RESOURCES" | grep -q 'ic_launcher' || { echo "Resursa launcher ic_launcher lipsește din APK"; exit 1; }
+          echo "Verificat: APK semnat valid, identitate aplicație, versionCode și adaptive launcher icon incluse."
       - uses: actions/upload-artifact@v4
         with:
           name: fotbal-plus-generator-apk
@@ -111,13 +134,14 @@ jobs:
           retention-days: 30
       - name: Name APK for release updater
         run: cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/fotbal-plus.apk
-      - name: Publish installable APK release
+      - name: Publish installable APK release for in-app updates
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Fotbal Plus 1.0.${{ github.run_number }}
           make_latest: true
-          files: android/app/build/outputs/apk/debug/fotbal-plus.apk
+          files: |
+            android/app/build/outputs/apk/debug/fotbal-plus.apk
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
