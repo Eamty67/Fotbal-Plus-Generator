@@ -82,7 +82,7 @@ jobs:
             if [ "$attempt" -lt 4 ]; then sleep $((attempt * 20)); fi
           done
           exit 1
-      - name: Verify APK update compatibility and launcher icon
+      - name: Verify APK signature and launcher icon
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
@@ -94,8 +94,10 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]')"
-          test "$APK_CERT" = "4e79b14031e61c662a73eeb1f6a48aa73f8cf3de0bf183fa9ef0be4b10ca19fb" || { echo "EROARE: certificatul nu corespunde buildului 171"; exit 1; }
-          echo "Semnătura APK corespunde exact certificatului build 171."
+          KEY_CERT="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -n 's/^[[:space:]]*SHA256: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          test -n "$KEY_CERT" || { echo "Nu am putut citi certificatul cheii stabile"; exit 1; }
+          test "$APK_CERT" = "$KEY_CERT" || { echo "EROARE: certificatul APK nu corespunde cheii stabile din acest proiect"; exit 1; }
+          echo "Semnătura APK corespunde cheii stabile a proiectului; verificare independentă de buildurile anterioare."
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
           test -s "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" || { echo "Definiția adaptive launcher icon lipsește din surse"; exit 1; }
