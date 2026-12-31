@@ -49,7 +49,7 @@ jobs:
           # Force Gradle to use the exact keystore committed in Git, not runner defaults.
           if "signingConfigs {" not in source:
               source, count = re.subn(
-                  r"(android\\s*\\{)",
+                  r"(android\s*\{)",
                   """\\1
               signingConfigs {
                   debug {
@@ -65,11 +65,11 @@ jobs:
               )
               if count != 1:
                   raise SystemExit("Nu am găsit blocul android pentru configurarea cheii Git")
-          if re.search(r"debug\\s*\\{[^}]*signingConfig", source, re.S) is None:
-              match = re.search(r"buildTypes\\s*\\{", source)
+          if re.search(r"debug\s*\{[^}]*signingConfig", source, re.S) is None:
+              match = re.search(r"buildTypes\s*\{", source)
               if not match:
                   raise SystemExit("Nu am găsit buildTypes pentru semnarea debug")
-              source = source[:match.end()] + "\\n        debug { signingConfig signingConfigs.debug }" + source[match.end():]
+              source = source[:match.end()] + "\n        debug { signingConfig signingConfigs.debug }" + source[match.end():]
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number}); using committed Git keystore explicitly")
           PY
