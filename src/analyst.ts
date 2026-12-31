@@ -5,7 +5,7 @@ const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 const factorial=(n:number)=>{let x=1;for(let i=2;i<=n;i++)x*=i;return x};
 const poisson=(lambda:number,k:number)=>Math.exp(-lambda)*Math.pow(lambda,k)/factorial(k);
 export function forecastFromRecent(home:{goalsFor:number;goalsAgainst:number;played:number}|null,away:{goalsFor:number;goalsAgainst:number;played:number}|null):MatchForecast|null{
- if(!home||!away||home.played<3||away.played<3)return null;
+ if(!home||!away||home.played<5||away.played<5)return null;
  const hGF=home.goalsFor/home.played,hGA=home.goalsAgainst/home.played,aGF=away.goalsFor/away.played,aGA=away.goalsAgainst/away.played;
  if(![hGF,hGA,aGF,aGA].every(Number.isFinite))return null;
  const league=clamp((hGF+hGA+aGF+aGA)/4,0.65,2.2);
