@@ -3,7 +3,7 @@ permissions:
   contents: write
 on:
   push:
-    branches: [main]
+    branches: [main, rebuild-2026-12-31]
   workflow_dispatch:
 jobs:
   build:
