@@ -51,7 +51,9 @@ jobs:
           PY
       - run: npx cap sync android
       - name: Generate original 3D Fotbal Plus 2 launcher icon
-        run: python3 scripts/create_icon.py
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 scripts/create_icon.py
       - name: Install generated 3D Fotbal Plus 2 launcher icon
         run: |
           python3 -m pip install --quiet Pillow
