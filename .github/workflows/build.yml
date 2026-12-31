@@ -66,7 +66,7 @@ jobs:
               indent + '    debug {\n' +
               indent + '        storeFile file(System.getenv("HOME") + "/.android/debug.keystore")\n' +
               indent + '        storePassword "android"\n' +
-              indent + '        keyAlias "androiddebugkey"\n' +
+              indent + f'        keyAlias "{key_alias}"\n' +
               indent + '        keyPassword "android"\n' +
               indent + '    }\n' +
               indent + '}\n'
