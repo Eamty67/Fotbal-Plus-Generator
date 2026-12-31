@@ -1,4 +1,4 @@
-name: Build Fotbal Plus APK
+name: Build Fotbal Plus 2 APK
 permissions:
   contents: write
 on:
@@ -50,13 +50,15 @@ jobs:
           print(f"Android version: 1.0.{number} ({number})")
           PY
       - run: npx cap sync android
-      - name: Install generated 3D Fotbal Plus launcher icon
+      - name: Generate original 3D Fotbal Plus 2 launcher icon
+        run: python3 scripts/create_icon.py
+      - name: Install generated 3D Fotbal Plus 2 launcher icon
         run: |
           python3 -m pip install --quiet Pillow
           python3 - <<'PY'
           from PIL import Image
           from pathlib import Path
-          source = Image.open("assets/fotbal-plus-icon.jpg").convert("RGB")
+          source = Image.open("assets/fotbal-plus-2-icon.png").convert("RGB")
           sizes = {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}
           root = Path("android/app/src/main/res")
           # Remove previous vector/adaptive icon overrides so Android uses the actual generated artwork.
@@ -69,7 +71,7 @@ jobs:
               icon = source.resize((size,size), Image.Resampling.LANCZOS)
               icon.save(target / "ic_launcher.png", optimize=True)
               icon.save(target / "ic_launcher_round.png", optimize=True)
-          print("Installed generated Fotbal Plus artwork in all five Android launcher densities.")
+          print("Installed original Fotbal Plus 2 icon in all five Android launcher densities.")
           PY
       - name: Build debug APK (retry Maven rate limits)
         run: |
@@ -95,7 +97,7 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           unzip -l "$APK" | grep -Eq 'res/mipmap-xxxhdpi[^/]*/ic_launcher\.png' || { echo "Iconița Fotbal Plus lipsește din APK"; exit 1; }
-          echo "Verificat: APK semnat valid, applicationId, versionCode și iconiță raster."
+          echo "Verificat: APK semnat valid, applicationId stabil, versionCode și iconiță Fotbal Plus 2."
       - uses: actions/upload-artifact@v4
         with:
           name: fotbal-plus-generator-apk
@@ -108,7 +110,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Fotbal Plus 1.0.${{ github.run_number }}
+          name: Fotbal Plus 2 1.0.${{ github.run_number }}
           make_latest: true
           files: |
             android/app/build/outputs/apk/debug/fotbal-plus.apk
