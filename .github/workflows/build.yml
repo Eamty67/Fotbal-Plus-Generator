@@ -47,7 +47,7 @@ jobs:
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
               source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
-          marker = re.search(r'(?m)^(\s*)buildTypes\s*\{', source)
+          marker = re.search(r'(?m)^([ \t]*)buildTypes[ \t]*\{', source)
           if not marker:
               raise SystemExit("Nu am găsit buildTypes în android/app/build.gradle")
           indent = marker.group(1)
