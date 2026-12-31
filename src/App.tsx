@@ -8,6 +8,44 @@ async function apiGet(url:string,headers:Record<string,string>={}){const r=await
 const days=Array.from({length:3},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d});
 const iso=(d:Date)=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const fmt=(s:string)=>new Date(s).toLocaleString('ro-RO',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const roText=(value:string)=>{
+ const raw=String(value||'').trim(); if(!raw)return raw;
+ const key=raw.toLowerCase().replace(/[–—]/g,'-').replace(/\\s+/g,' ').trim();
+ const exact:Record<string,string>={
+  'match winner':'Rezultatul meciului (1X2)','1x2':'Rezultatul meciului (1X2)','full time result':'Rezultatul final (1X2)','match result':'Rezultatul meciului (1X2)',
+  'home':'Gazde','away':'Oaspeți','draw':'Egal','yes':'Da','no':'Nu','odd':'Impar','even':'Par',
+  'both teams to score':'Ambele echipe marchează','both teams score':'Ambele echipe marchează',
+  'double chance':'Șansă dublă','half time/full time':'Pauză/final','ht/ft':'Pauză/final',
+  'first half winner':'Câștigătorul primei reprize','1st half winner':'Câștigătorul primei reprize',
+  'second half winner':'Câștigătorul reprizei a doua','2nd half winner':'Câștigătorul reprizei a doua',
+  'goals over/under':'Total goluri – Peste/Sub','total goals':'Total goluri','total':'Total goluri',
+  'exact score':'Scor corect','correct score':'Scor corect','odd/even':'Număr impar/par',
+  'team to score first':'Prima echipă care marchează','first team to score':'Prima echipă care marchează',
+  'last team to score':'Ultima echipă care marchează','clean sheet':'Fără gol primit',
+  'winning margin':'Diferența victoriei','result':'Rezultatul meciului'
+ };
+ if(exact[key])return exact[key];
+ let s=raw;
+ s=s.replace(/Goals Over\\/Under/ig,'Total goluri – Peste/Sub')
+  .replace(/Over\\/Under/ig,'Peste/Sub')
+  .replace(/Both Teams to Score/ig,'Ambele echipe marchează')
+  .replace(/Both Teams Score/ig,'Ambele echipe marchează')
+  .replace(/Second Half Winner/ig,'Câștigătorul reprizei a doua')
+  .replace(/First Half Winner/ig,'Câștigătorul primei reprize')
+  .replace(/1st Half/ig,'Prima repriză').replace(/2nd Half/ig,'Repriza a doua')
+  .replace(/First Half/ig,'Prima repriză').replace(/Second Half/ig,'Repriza a doua')
+  .replace(/Half Time/ig,'Pauză').replace(/Full Time/ig,'Final')
+  .replace(/Match Winner/ig,'Rezultatul meciului').replace(/Match Result/ig,'Rezultatul meciului')
+  .replace(/Double Chance/ig,'Șansă dublă').replace(/Exact Score|Correct Score/ig,'Scor corect')
+  .replace(/Total Goals/ig,'Total goluri').replace(/Over/ig,'Peste').replace(/Under/ig,'Sub')
+  .replace(/Home/ig,'Gazde').replace(/Away/ig,'Oaspeți').replace(/Draw/ig,'Egal')
+  .replace(/Yes/ig,'Da').replace(/No/ig,'Nu')
+  .replace(/\\bGG\\b/ig,'Ambele echipe marchează').replace(/\\bNG\\b/ig,'Nu marchează ambele echipe')
+  .replace(/\\b1X\\b/g,'1X').replace(/\\bX2\\b/g,'X2')
+  .replace(/(\\d+)\\.(\\d+)/g,'$1,$2');
+ return s;
+};
+
 function App(){
  const [page,S]=useState('Meciuri'),[day,D]=useState(0),[matches,M]=useState<Match[]>([]),[busy,B]=useState(false),[msg,Q]=useState('Adaugă cheile API în Setări, apoi testează fiecare furnizor.'),[keys,K]=useState<any>(()=>JSON.parse(localStorage.getItem('fp2_keys')||'{}')),[chosen,C]=useState<Pick[]>(()=>JSON.parse(localStorage.getItem('fp2_manual')||'[]')),[tickets,T]=useState<Pick[][]>([[],[]]),[detail,H]=useState<string|null>(null),[testResults,TR]=useState<Record<string,string>>({}),[manualHome,MH]=useState(''),[manualAway,MA]=useState(''),[manualMarket,MM]=useState('1X2'),[manualSelection,MS]=useState('1'),[manualOdd,MO]=useState('');
  const visible=matches.filter(m=>m.date.slice(0,10)===iso(days[day]));
@@ -38,7 +76,7 @@ function App(){
      for(const event of oj.response||[])for(const book of event.bookmakers||[])for(const bet of book.bets||[])for(const selection of bet.values||[]){
       const odd=Number(selection.odd);if(!Number.isFinite(odd)||odd<=1)continue;
       const list=byFixture.get(Number(event.fixture?.id))||[];
-      list.push({market:bet.name||'Piață',selection:String(selection.value||'Selecție'),odd,source:book.name||'API-Football'});
+      list.push({market:roText(bet.name||'Piață'),selection:roText(String(selection.value||'Selecție')),odd,source:book.name||'API-Football'});
       byFixture.set(Number(event.fixture?.id),list);
      }
      for(const match of dayMatches){const fixtureId=Number(match.id.replace('af-',''));match.odds=byFixture.get(fixtureId)||[];
@@ -49,7 +87,7 @@ function App(){
         const pct=(v:any)=>{const n=Number(String(v??'').replace('%','').trim());return Number.isFinite(n)&&n>=0&&n<=100?n:undefined;};
         const homePct=pct(pred.home),drawPct=pct(pred.draw),awayPct=pct(pred.away);
         for(const odd of match.odds){
-         if(!/match winner|1x2|match result|full.?time result/i.test(odd.market))continue;
+         if(!/match winner|1x2|match result|full.?time result|rezultatul meciului/i.test(odd.market))continue;
          const s=odd.selection.toLowerCase().trim();
          if((s===match.home.toLowerCase()||s==='1'||s.includes('home'))&&homePct!==undefined){odd.probability=homePct;odd.probabilitySource='API-Football';}
          else if((s==='draw'||s==='x'||s.includes('draw')||s.includes('egal'))&&drawPct!==undefined){odd.probability=drawPct;odd.probabilitySource='API-Football';}
@@ -72,7 +110,7 @@ function App(){
     for(const x of j.events||[]){const teams=x.teams||[];const home=teams.find((t:any)=>t.is_home)?.name||teams[0]?.name||'Gazde';const away=teams.find((t:any)=>t.is_away)?.name||teams.find((t:any)=>t!==teams[0])?.name||'Oaspeți';const odds:Odd[]=[];
      for(const market of x.markets||[])for(const participant of market.participants||[])for(const line of participant.lines||[])for(const [book,p] of Object.entries(line.prices||{}) as any){
       if(p?.price==null||p.closed_at)continue;const raw=Number(p.price);const dec=raw>0?1+raw/100:1+100/Math.abs(raw);
-      if(Number.isFinite(dec)&&dec>1)odds.push({market:market.name||market.short_description||'Piață',selection:(participant.name||participant.participant_name||'Selecție')+(line.value!==undefined?' '+line.value:''),odd:dec,source:String(book)});
+      if(Number.isFinite(dec)&&dec>1)odds.push({market:roText(market.name||market.short_description||'Piață'),selection:roText((participant.name||participant.participant_name||'Selecție')+(line.value!==undefined?' '+line.value:'')),odd:dec,source:String(book)});
      }
      found.push({id:'rd-'+x.event_id,home,away,league:x.league?.name||x.sport?.name||'TheRundown',date:x.event_date||date+'T12:00:00Z',odds});
     }
@@ -85,14 +123,14 @@ function App(){
  }
  function add(p:Pick){C(v=>v.some(x=>x.match.id===p.match.id&&x.market===p.market&&x.selection===p.selection)?v:[...v,p]);}
  function generateTicket(index:number){const sorted=[...allOdds].sort((a,b)=>b.odd-a.odd).slice(index*8,index*8+8);T(v=>v.map((t,i)=>i===index?sorted.map(o=>({match:o.match,market:o.market,selection:o.selection,odd:o.odd})):t));}
- function addManualMatch(){if(!manualHome.trim()||!manualAway.trim()||!manualSelection.trim()||!(Number(manualOdd)>1)){return;}const m:Match={id:'manual-'+Date.now(),home:manualHome.trim(),away:manualAway.trim(),league:'Adăugat manual',date:new Date().toISOString(),odds:[]};add({match:m,market:manualMarket,selection:manualSelection,odd:Number(manualOdd)});MH('');MA('');MS('1');MO('');}
+ function addManualMatch(){if(!manualHome.trim()||!manualAway.trim()||!manualSelection.trim()||!(Number(manualOdd)>1)){return;}const m:Match={id:'manual-'+Date.now(),home:manualHome.trim(),away:manualAway.trim(),league:'Adăugat manual',date:new Date().toISOString(),odds:[]};add({match:m,market:roText(manualMarket),selection:roText(manualSelection),odd:Number(manualOdd)});MH('');MA('');MS('1');MO('');}
  const back=()=>S('Meciuri');
  return <div className="app">
  <header><div className="logo">⚽</div><div><b>FOTBAL PLUS <i>2</i></b><small>ANALIZĂ STATISTICĂ • DATE REALE</small></div><button className="refresh" onClick={load} aria-label="Actualizează"><RefreshCw size={18}/></button></header>
  <main><div className="hero"><span>PLATFORMĂ DE ANALIZĂ</span><h1>Fotbalul, analizat<br/><em>în profunzime.</em></h1><p>Meciuri, piețe și probabilități într-un singur loc.</p></div>
  <nav className="days">{days.map((d,i)=><button key={i} className={day===i?'sel':''} onClick={()=>D(i)}>{['Astăzi','Mâine','Poimâine'][i]}<small>{d.toLocaleDateString('ro-RO',{day:'2-digit',month:'short'})}</small></button>)}</nav>
- {page==='Meciuri'&&<><div className="section"><div><small>PROGRAM</small><h2>Meciuri disponibile</h2></div><span>{visible.length} meciuri</span></div><p className="notice">{busy?'Se încarcă…':msg}</p>{visible.map(m=><article className="match" key={m.id}><div className="league">{m.league}</div><div className="teams"><b>{m.home}</b><span>VS</span><b>{m.away}</b></div><div className="meta"><span><CalendarDays size={13}/> {fmt(m.date)}</span><button onClick={()=>H(detail===m.id?null:m.id)}>Analizează</button></div>{detail===m.id&&<div className="detail"><b>Analiza meciului · {fmt(m.date)}</b>{m.odds.length?m.odds.map((o,i)=><div className="odd" key={i}><span>{o.market} · {o.selection}<small>{o.probability!==undefined?'Șansă furnizată de '+o.probabilitySource+': '+o.probability.toFixed(1)+'%':'Șansă reală indisponibilă de la furnizor'}</small></span><b>{o.odd.toFixed(2)}</b><button onClick={()=>add({match:m,market:o.market,selection:o.selection,odd:o.odd})}>Adaugă +</button></div>):<p>Nu există cote returnate pentru acest meci. Poți introduce manual selecția și cota în secțiunea „Bilet manual”.</p>}</div>}</article>)}<button className="primary" onClick={load} disabled={busy}>{busy?'Se caută…':'Actualizează meciurile'}</button></>}
- {page==='Bilete'&&<><div className="section"><div><small>GENERATOR</small><h2>Două bilete automate</h2></div></div><p className="notice">Fiecare bilet se generează separat și afișează selecțiile cu buline. Sunt folosite numai cote reale disponibile.</p><div className="ticketGrid">{[0,1].map(i=><article className="match ticketCard" key={i}><h3>Bilet automat {i+1}</h3><button className="primary" onClick={()=>generateTicket(i)}>Generează biletul {i+1}</button>{tickets[i].length?tickets[i].map((p,n)=><div className="pickLine" key={n}><Circle size={12}/><span>{p.match.home} – {p.match.away}<small>{p.market}: {p.selection}</small></span><b>{p.odd.toFixed(2)}</b></div>):<p className="notice">Apasă butonul pentru generare. Dacă nu există cote, aplicația nu inventează selecții.</p>}</article>)}</div><div className="section"><div><small>ALEGERE PERSONALĂ</small><h2>Biletul meu manual</h2></div><b>{chosen.length} selecții</b></div><p className="notice">Introdu echipele, piața, selecția și cota pentru fiecare meci pe care vrei să-l adaugi.</p><div className="match manualForm"><label className="field">Echipa gazdă<input value={manualHome} onChange={e=>MH(e.target.value)} placeholder="Ex.: Barcelona"/></label><label className="field">Echipa oaspete<input value={manualAway} onChange={e=>MA(e.target.value)} placeholder="Ex.: Real Madrid"/></label><label className="field">Piață<input value={manualMarket} onChange={e=>MM(e.target.value)} placeholder="Ex.: 1X2, GG, peste 2.5"/></label><label className="field">Selecție<input value={manualSelection} onChange={e=>MS(e.target.value)} placeholder="Ex.: 1, X, GG"/></label><label className="field">Cotă<input type="number" min="1.01" step="0.01" value={manualOdd} onChange={e=>MO(e.target.value)} placeholder="Ex.: 1.85"/></label><button className="primary" onClick={addManualMatch}><Plus size={16}/> Adaugă meciul în bilet</button></div>{chosen.map((p,i)=><div className="pickLine" key={i}><CheckCircle2 size={15}/><span>{p.match.home} – {p.match.away}<small>{p.market}: {p.selection}</small></span><b>{p.odd.toFixed(2)}</b><button onClick={()=>C(v=>v.filter((_,n)=>n!==i))}><Trash2 size={15}/></button></div>)}</>}
+ {page==='Meciuri'&&<><div className="section"><div><small>PROGRAM</small><h2>Meciuri disponibile</h2></div><span>{visible.length} meciuri</span></div><p className="notice">{busy?'Se încarcă…':msg}</p>{visible.map(m=><article className="match" key={m.id}><div className="league">{{roText(m.league)}</div><div className="teams"><b>{m.home}</b><span>—</span><b>{m.away}</b></div><div className="meta"><span><CalendarDays size={13}/> {fmt(m.date)}</span><button onClick={()=>H(detail===m.id?null:m.id)}>Analizează</button></div>{detail===m.id&&<div className="detail"><b>Analiza meciului · {fmt(m.date)}</b>{m.odds.length?m.odds.map((o,i)=><div className="odd" key={i}><span>{roText(o.market)} · {roText(o.selection)}<small>{o.probability!==undefined?'Șansă furnizată de '+o.probabilitySource+': '+o.probability.toFixed(1)+'%':'Șansă reală indisponibilă de la furnizor'}</small></span><b>{o.odd.toFixed(2)}</b><button onClick={()=>add({match:m,market:o.market,selection:o.selection,odd:o.odd})}>Adaugă +</button></div>):<p>Nu există cote returnate pentru acest meci. Poți introduce manual selecția și cota în secțiunea „Bilet manual”.</p>}</div>}</article>)}<button className="primary" onClick={load} disabled={busy}>{busy?'Se caută…':'Actualizează meciurile'}</button></>}
+ {page==='Bilete'&&<><div className="section"><div><small>GENERATOR</small><h2>Două bilete automate</h2></div></div><p className="notice">Fiecare bilet se generează separat și afișează selecțiile cu buline. Sunt folosite numai cote reale disponibile.</p><div className="ticketGrid">{[0,1].map(i=><article className="match ticketCard" key={i}><h3>Bilet automat {i+1}</h3><button className="primary" onClick={()=>generateTicket(i)}>Generează biletul {i+1}</button>{tickets[i].length?tickets[i].map((p,n)=><div className="pickLine" key={n}><Circle size={12}/><span>{p.match.home} – {p.match.away}<small>{roText(p.market)}: {roText(p.selection)}</small></span><b>{p.odd.toFixed(2)}</b></div>):<p className="notice">Apasă butonul pentru generare. Dacă nu există cote, aplicația nu inventează selecții.</p>}</article>)}</div><div className="section"><div><small>ALEGERE PERSONALĂ</small><h2>Biletul meu manual</h2></div><b>{chosen.length} selecții</b></div><p className="notice">Introdu echipele, piața, selecția și cota pentru fiecare meci pe care vrei să-l adaugi.</p><div className="match manualForm"><label className="field">Echipa gazdă<input value={manualHome} onChange={e=>MH(e.target.value)} placeholder="Ex.: Barcelona"/></label><label className="field">Echipa oaspete<input value={manualAway} onChange={e=>MA(e.target.value)} placeholder="Ex.: Real Madrid"/></label><label className="field">Piață<input value={manualMarket} onChange={e=>MM(e.target.value)} placeholder="Ex.: 1X2, GG, peste 2.5"/></label><label className="field">Selecție<input value={manualSelection} onChange={e=>MS(e.target.value)} placeholder="Ex.: 1, X, GG"/></label><label className="field">Cotă<input type="number" min="1.01" step="0.01" value={manualOdd} onChange={e=>MO(e.target.value)} placeholder="Ex.: 1.85"/></label><button className="primary" onClick={addManualMatch}><Plus size={16}/> Adaugă meciul în bilet</button></div>{chosen.map((p,i)=><div className="pickLine" key={i}><CheckCircle2 size={15}/><span>{p.match.home} – {p.match.away}<small>{p.market}: {p.selection}</small></span><b>{p.odd.toFixed(2)}</b><button onClick={()=>C(v=>v.filter((_,n)=>n!==i))}><Trash2 size={15}/></button></div>)}</>}
  {page==='Analiză'&&<><h2>Analiză statistică</h2><p className="notice">Probabilitățile statistice vor fi afișate numai când există suficiente date verificabile. Cotele nu sunt confundate cu probabilitățile.</p><div className="stat"><ChartNoAxesCombined/><b>{matches.length}</b><span>meciuri încărcate</span></div><div className="stat"><Activity/><b>{allOdds.length}</b><span>cote disponibile azi</span></div></>}
  {page==='Setări'&&<><div className="section"><div><small>INTEGRARE DATE</small><h2>Testare API-uri</h2></div><ShieldCheck/></div><p className="notice">Testează fiecare conexiune separat. Cheile sunt salvate local pe telefon.</p>{[['apiFootball','API-Football'],['rundown','TheRundown V2'],['footballData','Football-Data.org']].map(([k,n])=><div className="apiCard" key={k}><label className="field">{n}<input type="password" value={keys[k]||''} placeholder="Cheie API" onChange={e=>K({...keys,[k]:e.target.value})}/></label><button className="testBtn" onClick={()=>testApi(k)}>Testează {n}</button>{testResults[k]&&<p className="apiResult">{testResults[k]}</p>}</div>)}<button className="primary" onClick={load}>Încarcă meciurile</button></>}
  </main><footer><button className="backBottom" onClick={()=>{S('Meciuri');H(null);}}><ChevronLeft size={19}/>Înapoi</button>{[['Meciuri',House],['Analiză',ChartNoAxesCombined],['Bilete',Ticket],['Setări',Settings]].map(([n,I]:any)=><button key={n} className={page===n?'active':''} onClick={()=>S(n)}><I size={19}/>{n}</button>)}</footer></div>;
