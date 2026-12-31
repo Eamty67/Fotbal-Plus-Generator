@@ -56,6 +56,12 @@ const roText=(value:string)=>{
   .replace(/(\d+)\.(\d+)/g,'$1,$2');
  return s;
 };
+const goalRangeLabel=(value:string)=>{
+ const raw=String(value??'').trim();
+ const range=raw.match(/(\\d+(?:[.,]\\d+)?)\\s*[-–]\\s*(\\d+(?:[.,]\\d+)?)/);
+ if(!range)return roText(raw);
+ return 'Interval de goluri '+range[1].replace('.',',')+'–'+range[2].replace('.',',');
+};
 const roError=(error:unknown)=>{
  const raw=String(error??'Eroare necunoscută');
  return raw.replace(/Error:\s*/ig,'').replace(/HTTP\s*(\d+)/ig,'răspuns HTTP $1')
@@ -132,7 +138,7 @@ function App(){
     for(const x of j.events||[]){const teams=x.teams||[];const home=teams.find((t:any)=>t.is_home)?.name||teams[0]?.name||'Gazde';const away=teams.find((t:any)=>t.is_away)?.name||teams.find((t:any)=>t!==teams[0])?.name||'Oaspeți';const odds:Odd[]=[];
      for(const market of x.markets||[])for(const participant of market.participants||[])for(const line of participant.lines||[])for(const [book,p] of Object.entries(line.prices||{}) as any){
       if(p?.price==null||p.closed_at)continue;const raw=Number(p.price);const dec=raw>0?1+raw/100:1+100/Math.abs(raw);
-      const rawMarket=String(market.name||market.short_description||'Piață');const rawSelection=(participant.name||participant.participant_name||'Selecție')+(line.value!==undefined?' '+line.value:'');const item:Odd={market:roText(rawMarket),selection:isGoalRangeMarket(rawMarket,rawSelection)?goalRangeLabel(rawSelection):roText(rawSelection),odd:dec,source:String(book)};if(Number.isFinite(dec)&&dec>1&&allowedOdd(item))odds.push(item);
+      const rawMarket=String(market.name||market.short_description||'Piață');const rawSelection=(participant.name||participant.participant_name||'Selecție')+(line.value!==undefined?' '+line.value:'');const item:Odd={market:roText(rawMarket),selection:isGoalRangeMarket(rawMarket)?goalRangeLabel(rawSelection):roText(rawSelection),odd:dec,source:String(book)};if(Number.isFinite(dec)&&dec>1&&allowedOdd(item))odds.push(item);
      }
      found.push({id:'rd-'+x.event_id,home,away,league:x.league?.name||x.sport?.name||'TheRundown',date:x.event_date||date+'T12:00:00Z',odds});
     }
