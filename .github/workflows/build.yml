@@ -1,4 +1,5 @@
 name: Build B Motor Plus
+# Build includes TheSportsDB free fixture comparison source.
 on:
   push:
     branches: [fresh-from-zero]
