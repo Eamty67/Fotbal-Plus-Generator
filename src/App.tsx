@@ -44,7 +44,11 @@ useEffect(()=>{if(tab!=='matches')return;let active=true;const refresh=async()=>
 const shown=useMemo(()=>fixtures.filter(f=>(f.home+' '+f.away+' '+f.league).toLowerCase().includes(query.toLowerCase())&&(!live||f.status==='LIVE')), [fixtures,query,live]);
 const opportunities=useMemo(()=>fixtures.flatMap(f=>Object.entries(f.odds).map(([market,odd])=>({f,market,odd,prob:fairProbability(Object.entries(f.odds).map(([name,value])=>({market:name,odd:value})),market,odd)})).filter(x=>Number.isFinite(x.odd)&&x.odd>1)).sort((a,b)=>(b.prob??-1)-(a.prob??-1)),[fixtures]);
 const visibleAnalysisMarkets=(matchAnalysis?.markets||[]).filter(m=>!/(handicap|asian|spread)/i.test(m.market)).filter((m,i,all)=>all.findIndex(x=>x.market===m.market)<20);
+const generationInFlight=useRef(false);
 const makeTicket=()=>{
+ if(generationInFlight.current)return;
+ generationInFlight.current=true;
+ try{
  const target=15;
  const finished=['FT','AET','PEN','CANC','PST','ABD','AWD','WO'];
  const excluded=/handicap|asian|spread|player|prop|corners|corner|cards|cartona|fault|offside|throw|penalty/i;
@@ -70,6 +74,7 @@ const makeTicket=()=>{
  setTicket(selected.map(x=>x.fixture));
  setGeneratorMessage('Bilet generat: '+selected.length+' meciuri distincte din maximum 15 disponibile, cu cote reale. Cotă totală: '+totalOdd.toFixed(2)+'. Au fost prioritizate selecțiile cu probabilitate implicită mai mare.');
  navigate('tickets');
+ }catch(e){setGeneratorMessage('Generatorul a întâmpinat o eroare și a oprit operația în siguranță: '+(e instanceof Error?e.message:String(e)));}finally{generationInFlight.current=false;}
 };
 const openMatch=async(f:Fixture)=>{analysisAbortRef.current?.abort();const controller=new AbortController();analysisAbortRef.current=controller;setSelectedFixture(f);setMatchAnalysis(null);setAnalysisError('');navigate('match-detail');setAnalysisLoading(true);try{const result=await getFixtureAnalysis(f,apiConfig.apiFootball,controller.signal);if(!controller.signal.aborted){setMatchAnalysis(result);}}catch(e){if(!controller.signal.aborted)setAnalysisError(e instanceof Error?e.message:'Nu s-au putut încărca datele meciului.');}finally{if(!controller.signal.aborted){setAnalysisLoading(false);if(analysisAbortRef.current===controller)analysisAbortRef.current=null;}}};
 const addManualPick=(market:string,odd:number)=>{if(!selectedFixture)return;setManualPicks(old=>old.some(x=>x.fixture.id===selectedFixture.id&&x.market===market)?old:[...old,{fixture:selectedFixture,market,odd}]);};
