@@ -5,7 +5,8 @@ on:
   push:
     branches: [main, rebuild-2026-12-31]
   pull_request:
-    branches: [main]\n  workflow_dispatch:
+    branches: [main]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
