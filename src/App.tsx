@@ -20,8 +20,8 @@ const SUPPORTED_MARKET_GROUPS=[
  'Cartonașe oaspeți 1–3','Cartonașe oaspeți 1–5','Cartonașe oaspeți 1–7',
  'Cornere total/echipe'
 ] as const;
-const isExcludedMarket=(market:string,selection='')=>/(correct\\s*score|exact\\s*score|scor\\s*corect|handicap|spread|asian|\\bhcp\\b|player\\s*cards|cartonașe?\\s*jucător)/i.test(String(market||'')+' '+String(selection||''));
-const isGoalRangeMarket=(market:string)=>/(goal\\s*range|goals?\\s*range|total\\s*goals?\\s*range|multigol|interval\\s*(de\\s*)?goluri|band)/i.test(String(market||''));
+const isExcludedMarket=(market:string,selection='')=>/(correct\s*score|exact\s*score|scor\s*corect|handicap|spread|asian|\bhcp\b|player\s*cards|cartonașe?\s*jucător)/i.test(String(market||'')+' '+String(selection||''));
+const isGoalRangeMarket=(market:string)=>/(goal\s*range|goals?\s*range|total\s*goals?\s*range|multigol|interval\s*(de\s*)?goluri|band)/i.test(String(market||''));
 const allowedOdd=(odd:Odd)=>{
  const market=String(odd.market||'').toLowerCase(),selection=String(odd.selection||'').toLowerCase();
  if(isExcludedMarket(market,selection))return false;
@@ -29,7 +29,7 @@ const allowedOdd=(odd:Odd)=>{
  const result=/match winner|match result|full.?time result|1x2|rezultatul (?:final|meciului)|winner/i.test(market);
  const half=/first half|1st half|half.?time|prima repriză/i.test(market);
  const second=/second half|2nd half|repriza a doua/i.test(market);
- const psf=/half.?time.?full.?time|ht\\s*[/&-]\\s*ft|pauză.?final/i.test(market);
+ const psf=/half.?time.?full.?time|ht\s*[/&-]\s*ft|pauză.?final/i.test(market);
  const btts=/both teams|btts|ambele echipe/i.test(market);
  const goals=/goal|goluri|multigol|over.?under/i.test(market);
  const cards=/card|cartonaș/i.test(market);
@@ -39,7 +39,7 @@ const allowedOdd=(odd:Odd)=>{
  if((half||second)&&/winner|result|câștigător|rezultat/i.test(market))return /^(1|x|2|home|draw|away|gazde|oaspeți|egal)$/i.test(selection);
  if(btts)return /^(yes|no|da|nu|gg|ng)$/i.test(selection)||/both teams to score|btts/i.test(market);
  if(goals){
-  const range=combined.match(/(\\d+)\\s*[-–]\\s*(\\d+)/);
+  const range=combined.match(/(\d+)\s*[-–]\s*(\d+)/);
   if(!range)return false;
   const pair=range[1]+'-'+range[2];
   const allowed=['1-3','1-4','1-5','1-6','2-3','2-4','2-6','3-5','3-6'];
@@ -47,7 +47,7 @@ const allowedOdd=(odd:Odd)=>{
   return allowed.includes(pair);
  }
  if(cards||corners){
-  const range=combined.match(/(\\d+)\\s*[-–]\\s*(\\d+)/);
+  const range=combined.match(/(\d+)\s*[-–]\s*(\d+)/);
   if(!range)return false;
   const pair=range[1]+'-'+range[2];
   if(cards)return ['1-3','1-5','1-7'].includes(pair);
