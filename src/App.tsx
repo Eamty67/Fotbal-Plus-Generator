@@ -108,7 +108,7 @@ const goalRangeLabel=(value:string)=>{
 const dedupeOdds=(odds:Odd[])=>{
  const map=new Map<string,Odd>();
  for(const odd of odds){
-  const market=String(odd.market||'').toLowerCase().replace(/ht\\s*[\\/&-]\\s*ft|half.?time.?full.?time|pauză.?final|ht\\/ft double/g,'pauza-final').replace(/[^a-z0-9ăâîșț]+/g,' ').trim();
+  const market=String(odd.market||'').toLowerCase().replace(/ht\s*[-/&]\s*ft|half.?time.?full.?time|pauză.?final|ht\/ft double/g,'pauza-final').replace(/[^a-z0-9ăâîșț]+/g,' ').trim();
   const selection=String(odd.selection||'').toLowerCase().replace(/[^a-z0-9ăâîșț]+/g,' ').trim();
   const key=market+'|'+selection;
   const old=map.get(key);
@@ -118,7 +118,7 @@ const dedupeOdds=(odds:Odd[])=>{
 };
 const formatPick=(market:string,selection:string,home:string,away:string)=>{
  const m=String(market||''),s=String(selection||'').trim();
- const isHalfFinal=/ht\\s*[\\/&-]\\s*ft|half.?time.?full.?time|pauză.?final|ht\\/ft double/i.test(m);
+ const isHalfFinal=/ht\s*[-/&]\s*ft|half.?time.?full.?time|pauză.?final|ht\/ft double/i.test(m);
  const result=(value:string)=>{
   const v=value.trim().toLowerCase().replace(/[()]/g,'');
   if(/^(1|home|gazde|home team)$/.test(v)||v===home.toLowerCase())return '1 – Gazde ('+home+')';
