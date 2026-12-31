@@ -27,23 +27,15 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          # Alias names are case-sensitive; discover the stored alias instead of guessing it.
-          KEY_INFO="$(keytool -list -v -storetype JKS -keystore "$HOME/.android/debug.keystore" -storepass android 2>&1)" || {
-            echo "EROARE: cheia existentă nu poate fi deschisă cu parola debug standard."
-            echo "$KEY_INFO"
-            exit 1
-          }
-          KEY_ALIAS="$(printf '%s\n' "$KEY_INFO" | sed -n 's/^Alias name: //p' | head -n 1)"
-          test -n "$KEY_ALIAS" || { echo "EROARE: aliasul cheii nu a putut fi identificat."; exit 1; }
-          echo "Keystore stabil verificat. Alias detectat: $KEY_ALIAS"
-          export KEY_ALIAS
+          # Keep the existing Android debug keystore untouched. Gradle's built-in
+          # debug signing configuration reads ~/.android/debug.keystore using the
+          # standard debug credentials and handles the keystore format itself.
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
-          key_alias = os.environ["KEY_ALIAS"]
           source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
           if count == 0:
               match = re.search(r'defaultConfig\s*\{', source)
@@ -56,26 +48,8 @@ jobs:
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
               source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
-          marker = re.search(r'\bbuildTypes\s*\{', source)
-          if not marker:
-              raise SystemExit("Nu am găsit buildTypes în android/app/build.gradle")
-          line_start = source.rfind('\n', 0, marker.start()) + 1
-          indent = source[line_start:marker.start()]
-          signing = (
-              indent + 'signingConfigs {\n' +
-              indent + '    debug {\n' +
-              indent + '        storeFile file(System.getenv("HOME") + "/.android/debug.keystore")\n' +
-              indent + '        storePassword "android"\n' +
-              indent + f'        keyAlias "{key_alias}"\n' +
-              indent + '        keyPassword "android"\n' +
-              indent + '    }\n' +
-              indent + '}\n'
-          )
-          opening_end = marker.end() + len(signing)
-          source = source[:line_start] + signing + source[line_start:]
-          source = source[:opening_end] + '\n' + indent + '    debug { signingConfig signingConfigs.debug }' + source[opening_end:]
           gradle.write_text(source)
-          print(f"Android version: 1.0.{number} ({number}); explicit debug signing configured")
+          print(f"Android version: 1.0.{number} ({number}); original stable debug signing retained")
           PY
       - run: npx cap sync android
       - name: Install selected 3D Fotbal Plus icon
