@@ -36,22 +36,26 @@ jobs:
           python3 - <<'PY'
           import os, re
           from pathlib import Path
+
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
-          source, count = re.subn(r'versionCode\\s*=?\\s*\\d+', f'versionCode {number}', source, count=1)
+
+          source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\\s*\\{', source)
+              match = re.search(r'defaultConfig\s*\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionCode")
-              source = source[:match.end()] + f'\\n        versionCode {number}' + source[match.end():]
-          source, count = re.subn(r'versionName\\s*=?\\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
+              source = source[:match.end()] + f'\n        versionCode {number}' + source[match.end():]
+
+          source, count = re.subn(r'versionName\s*=?\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count == 0:
-              match = re.search(r'defaultConfig\\s*\\{', source)
+              match = re.search(r'defaultConfig\s*\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
-              source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
-          signing = '''
+              source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
+
+          signing = """
               signingConfigs {
                   debug {
                       storeFile file(System.getenv("KEYSTORE"))
@@ -60,17 +64,23 @@ jobs:
                       keyPassword "android"
                   }
               }
-          '''
+          """
           if "signingConfigs {" not in source:
-              match = re.search(r'android\\s*\\{', source)
+              match = re.search(r'android\s*\{', source)
               if not match:
                   raise SystemExit("Nu am găsit blocul android")
               source = source[:match.end()] + signing + source[match.end():]
-          source, count = re.subn(r'(buildTypes\\s*\\{\\s*debug\\s*\\{)', r'\\1\\n            signingConfig signingConfigs.debug', source, count=1)
-          if count == 0:
-              raise SystemExit("Nu am putut lega buildType debug de cheia persistentă")
+
+          if not re.search(r'buildTypes\s*\{\s*debug\s*\{', source):
+              match = re.search(r'(buildTypes\s*\{)', source)
+              if not match:
+                  raise SystemExit("Nu am găsit blocul buildTypes")
+              source = source[:match.end()] + '\n        debug { signingConfig signingConfigs.debug }' + source[match.end():]
+          elif not re.search(r'buildTypes\s*\{\s*debug\s*\{[^}]*signingConfig\s+signingConfigs\.debug', source, re.S):
+              source = re.sub(r'(buildTypes\s*\{\s*debug\s*\{)', r'\1\n            signingConfig signingConfigs.debug', source, count=1)
+
           gradle.write_text(source)
-          print(f"Android version: 1.0.{number} ({number}); signingConfig debug explicit")
+          print(f"Android version: 1.0.{number} ({number}); persistent signing configured")
           PY
       - run: npx cap sync android
       - name: Install selected 3D Fotbal Plus icon
