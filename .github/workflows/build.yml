@@ -4,7 +4,7 @@ permissions:
 on:
   push:
     branches: [main, rebuild-2026-12-31]
-  workflow_dispatch:
+  pull_request:\n    branches: [main]\n  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
