@@ -28,7 +28,7 @@ jobs:
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
           echo "Verific cheia Android stabilă înainte de compilare:"
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android
+          keytool -list -v -storetype JKS -keystore "$HOME/.android/debug.keystore" -storepass android
           python3 - <<'PY'
           import re
           from pathlib import Path
