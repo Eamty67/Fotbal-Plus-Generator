@@ -24,6 +24,9 @@ jobs:
           test -s "$ICON" || { echo "Imaginea 3D originală Fotbal Plus lipsește"; exit 1; }
           python3 -m pip install --quiet Pillow
           RES="android/app/src/main/res"
+          # Capacitor's vector launcher foreground overrides the custom PNG on Android 7+.
+          rm -f "$RES/drawable-anydpi-v24/ic_launcher_foreground.xml" "$RES/drawable-anydpi-v24/\$ic_launcher_foreground__0.xml"
+          rm -f "$RES/drawable/ic_launcher_foreground.xml" "$RES/drawable-v24/ic_launcher_foreground.xml"
           export ICON RES
           python3 - <<'PY'
           import os
