@@ -8,45 +8,62 @@ async function apiGet(url:string,headers:Record<string,string>={}){const r=await
 const days=Array.from({length:3},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d});
 const iso=(d:Date)=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const fmt=(s:string)=>new Date(s).toLocaleString('ro-RO',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const isExcludedMarket=(market:string,selection='')=>/(correct\\s*score|exact\\s*score|scor\\s*corect|handicap|spread|asian|\\bhcp\\b)/i.test(String(market||'')+' '+String(selection||''));
-const isGoalRangeMarket=(market:string)=>/(goal\\s*range|goals?\\s*range|total\\s*goals?\\s*range|multigol|interval\\s*(de\\s*)?goluri)/i.test(String(market||''));
+const isExcludedMarket=(market:string,selection='')=>/(correct\s*score|exact\s*score|scor\s*corect|handicap|spread|asian|\bhcp\b)/i.test(String(market||'')+' '+String(selection||''));
+const isGoalRangeMarket=(market:string)=>/(goal\s*range|goals?\s*range|total\s*goals?\s*range|multigol|interval\s*(de\s*)?goluri)/i.test(String(market||''));
 const allowedOdd=(odd:Odd)=>!isExcludedMarket(odd.market,odd.selection);
 const roText=(value:string)=>{
- const raw=String(value||'').trim(); if(!raw)return raw;
+ const raw=String(value??'').trim(); if(!raw)return raw;
  const key=raw.toLowerCase().replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();
  const exact:Record<string,string>={
-  'match winner':'Rezultatul meciului (1X2)','1x2':'Rezultatul meciului (1X2)','full time result':'Rezultatul final (1X2)','match result':'Rezultatul meciului (1X2)',
-  'home':'Gazde','away':'Oaspeți','draw':'Egal','yes':'Da','no':'Nu','odd':'Impar','even':'Par',
+  'match winner':'Rezultatul meciului (1X2)','1x2':'Rezultatul meciului (1X2)','full time result':'Rezultatul final','match result':'Rezultatul meciului',
+  'home':'Gazde','away':'Oaspeți','draw':'Egal','yes':'Da','no':'Nu','odd':'Număr impar','even':'Număr par',
   'both teams to score':'Ambele echipe marchează','both teams score':'Ambele echipe marchează',
-  'double chance':'Șansă dublă','half time/full time':'Pauză/final','ht/ft':'Pauză/final',
+  'double chance':'Șansă dublă','half time/full time':'Pauză/Final','ht/ft':'Pauză/Final',
   'first half winner':'Câștigătorul primei reprize','1st half winner':'Câștigătorul primei reprize',
   'second half winner':'Câștigătorul reprizei a doua','2nd half winner':'Câștigătorul reprizei a doua',
   'goals over/under':'Total goluri – Peste/Sub','total goals':'Total goluri','total':'Total goluri',
-  'goal range':'Interval de goluri','goals range':'Interval de goluri','total goals range':'Interval de goluri','multigol':'Interval de goluri','odd/even':'Număr impar/par',
-  'team to score first':'Prima echipă care marchează','first team to score':'Prima echipă care marchează',
-  'last team to score':'Ultima echipă care marchează','clean sheet':'Fără gol primit',
-  'winning margin':'Diferența victoriei','result':'Rezultatul meciului'
+  'goal range':'Interval de goluri','goals range':'Interval de goluri','total goals range':'Interval de goluri','multigol':'Interval de goluri',
+  'odd/even':'Număr impar/par','team to score first':'Prima echipă care marchează','first team to score':'Prima echipă care marchează',
+  'last team to score':'Ultima echipă care marchează','clean sheet':'Fără gol primit','winning margin':'Diferența victoriei',
+  'result':'Rezultatul meciului','1st half':'Prima repriză','2nd half':'Repriza a doua',
+  'over 0.5 goals':'Peste 0,5 goluri','under 0.5 goals':'Sub 0,5 goluri'
  };
  if(exact[key])return exact[key];
- let s=raw.replace(/Goals Over\/Under First Half (Over|Under)\s*([\d.]+)/ig,(_,side,n)=>'Total goluri – prima repriză: '+(side.toLowerCase()==='over'?'Peste ':'Sub ')+n.replace('.',','))
-  .replace(/Goals Over\/Under Second Half (Over|Under)\s*([\d.]+)/ig,(_,side,n)=>'Total goluri – repriza a doua: '+(side.toLowerCase()==='over'?'Peste ':'Sub ')+n.replace('.',','));
- s=s.replace(/Goals Over\/Under/ig,'Total goluri – Peste/Sub')
-  .replace(/Over\/Under/ig,'Peste/Sub')
+ let s=raw
+  .replace(/Goals Over\/Under First Half (Over|Under)\s*([\d.]+)/ig,(_,side,n)=>'Total goluri – prima repriză: '+(side.toLowerCase()==='over'?'Peste ':'Sub ')+n.replace('.',','))
+  .replace(/Goals Over\/Under Second Half (Over|Under)\s*([\d.]+)/ig,(_,side,n)=>'Total goluri – repriza a doua: '+(side.toLowerCase()==='over'?'Peste ':'Sub ')+n.replace('.',','))
+  .replace(/Total Goals? (?:Band|Range)\s*([\d.]+)\s*[-–]\s*([\d.]+)/ig,(_,a,b)=>'Interval de goluri '+a.replace('.',',')+'–'+b.replace('.',','))
+  .replace(/Goals? (?:Band|Range)\s*([\d.]+)\s*[-–]\s*([\d.]+)/ig,(_,a,b)=>'Interval de goluri '+a.replace('.',',')+'–'+b.replace('.',','))
   .replace(/Both Teams to Score/ig,'Ambele echipe marchează')
   .replace(/Both Teams Score/ig,'Ambele echipe marchează')
+  .replace(/Goal Range|Goals Range|Total Goals Range|Multigol/ig,'Interval de goluri')
+  .replace(/Goals Over\/Under|Over\/Under/ig,'Total goluri – Peste/Sub')
   .replace(/Second Half Winner/ig,'Câștigătorul reprizei a doua')
   .replace(/First Half Winner/ig,'Câștigătorul primei reprize')
   .replace(/1st Half/ig,'Prima repriză').replace(/2nd Half/ig,'Repriza a doua')
   .replace(/First Half/ig,'Prima repriză').replace(/Second Half/ig,'Repriza a doua')
   .replace(/Half Time/ig,'Pauză').replace(/Full Time/ig,'Final')
-  .replace(/Match Winner/ig,'Rezultatul meciului').replace(/Match Result/ig,'Rezultatul meciului')
-  .replace(/Double Chance/ig,'Șansă dublă').replace(/Goal Range|Goals Range|Total Goals Range|Multigol/ig,'Interval de goluri')
-  .replace(/Total Goals/ig,'Total goluri').replace(/Over/ig,'Peste').replace(/Under/ig,'Sub')
+  .replace(/Match Winner|Match Result/ig,'Rezultatul meciului')
+  .replace(/Double Chance/ig,'Șansă dublă')
+  .replace(/Total Goals/ig,'Total goluri').replace(/Goals/ig,'Goluri')
+  .replace(/Over/ig,'Peste').replace(/Under/ig,'Sub')
   .replace(/Home/ig,'Gazde').replace(/Away/ig,'Oaspeți').replace(/Draw/ig,'Egal')
   .replace(/Yes/ig,'Da').replace(/No/ig,'Nu')
+  .replace(/Odd\/Even/ig,'Număr impar/par')
   .replace(/\bGG\b/ig,'Ambele echipe marchează').replace(/\bNG\b/ig,'Nu marchează ambele echipe')
+  .replace(/\bBTTS\b/ig,'Ambele echipe marchează')
   .replace(/(\d+)\.(\d+)/g,'$1,$2');
  return s;
+};
+const roError=(error:unknown)=>{
+ const raw=String(error??'Eroare necunoscută');
+ return raw.replace(/Error:\s*/ig,'').replace(/HTTP\s*(\d+)/ig,'răspuns HTTP $1')
+  .replace(/Network request failed/ig,'Conexiunea la internet a eșuat')
+  .replace(/Failed to fetch/ig,'Nu s-a putut realiza conexiunea')
+  .replace(/timeout/ig,'timpul de așteptare a expirat')
+  .replace(/Unauthorized/ig,'acces neautorizat')
+  .replace(/Not Found/ig,'resursa nu a fost găsită')
+  .replace(/Forbidden/ig,'acces interzis');
 };
 function App(){
  const [page,S]=useState('Meciuri'),[day,D]=useState(0),[matches,M]=useState<Match[]>([]),[busy,B]=useState(false),[msg,Q]=useState('Adaugă cheile API în Setări, apoi testează fiecare furnizor.'),[keys,K]=useState<any>(()=>JSON.parse(localStorage.getItem('fp2_keys')||'{}')),[chosen,C]=useState<Pick[]>(()=>JSON.parse(localStorage.getItem('fp2_manual')||'[]')),[tickets,T]=useState<Pick[][]>([[],[]]),[detail,H]=useState<string|null>(null),[testResults,TR]=useState<Record<string,string>>({}),[manualHome,MH]=useState(''),[manualAway,MA]=useState(''),[manualMarket,MM]=useState('1X2'),[manualSelection,MS]=useState('1'),[manualOdd,MO]=useState('');
@@ -63,7 +80,7 @@ function App(){
    else if(id==='footballData'){url='https://api.football-data.org/v4/competitions';headers={'X-Auth-Token':key};}
    else {const today=iso(new Date());url='https://therundown.io/api/v2/sports/events/'+today+'?sport_ids=11,12,13,14,15,16,17,18,19,33,34,44,45&market_ids=1,3&main_line=true&hide_closed=true';headers={'X-TheRundown-Key':key};}
    await apiGet(url,headers);TR(v=>({...v,[id]:'Conectare reușită. Răspuns valid de la API.'}));
-  }catch(e){TR(v=>({...v,[id]:'Eroare: '+String(e)}));}
+  }catch(e){TR(v=>({...v,[id]:'Eroare: '+roError(e)}));}
  }
  async function load(){
   B(true);Q('Se caută meciuri și cote reale…');const found:Match[]=[];const errors:string[]=[];
@@ -100,10 +117,10 @@ function App(){
      }
      const withOdds=dayMatches.filter(x=>x.odds.length).length;
      if(!withOdds)errors.push('API-Football '+date+': endpoint-ul de cote nu a returnat cote pentru meciurile zilei (verifică planul și accesul la API Odds).');
-    }catch(e){errors.push('Cote API-Football '+date+': '+String(e));}
+    }catch(e){errors.push('Cotele API-Football '+date+': '+roError(e));}
     found.push(...dayMatches);
-   }catch(e){errors.push('Meciuri API-Football '+date+': '+String(e));}}
-   if(keys.footballData){try{const j=await apiGet('https://api.football-data.org/v4/matches?dateFrom='+date+'&dateTo='+date,{'X-Auth-Token':keys.footballData});for(const x of j.matches||[])found.push({id:'fd-'+x.id,home:x.homeTeam.name,away:x.awayTeam.name,league:x.competition.name,date:x.utcDate,odds:[]});}catch(e){errors.push('Football-Data.org '+date+': '+String(e));}}
+   }catch(e){errors.push('Meciurile API-Football '+date+': '+roError(e));}}
+   if(keys.footballData){try{const j=await apiGet('https://api.football-data.org/v4/matches?dateFrom='+date+'&dateTo='+date,{'X-Auth-Token':keys.footballData});for(const x of j.matches||[])found.push({id:'fd-'+x.id,home:x.homeTeam.name,away:x.awayTeam.name,league:x.competition.name,date:x.utcDate,odds:[]});}catch(e){errors.push('Football-Data.org '+date+': '+roError(e));}}
    if(keys.rundown){try{
     const sportIds='11,12,13,14,15,16,17,18,19,33,34,44,45';
     const offset=new Date(date+'T12:00:00').getTimezoneOffset();
@@ -112,11 +129,11 @@ function App(){
     for(const x of j.events||[]){const teams=x.teams||[];const home=teams.find((t:any)=>t.is_home)?.name||teams[0]?.name||'Gazde';const away=teams.find((t:any)=>t.is_away)?.name||teams.find((t:any)=>t!==teams[0])?.name||'Oaspeți';const odds:Odd[]=[];
      for(const market of x.markets||[])for(const participant of market.participants||[])for(const line of participant.lines||[])for(const [book,p] of Object.entries(line.prices||{}) as any){
       if(p?.price==null||p.closed_at)continue;const raw=Number(p.price);const dec=raw>0?1+raw/100:1+100/Math.abs(raw);
-      if(Number.isFinite(dec)&&dec>1)odds.push({market:roText(market.name||market.short_description||'Piață'),selection:roText((participant.name||participant.participant_name||'Selecție')+(line.value!==undefined?' '+line.value:'')),odd:dec,source:String(book)});
+      const item:Odd={market:roText(market.name||market.short_description||'Piață'),selection:roText((participant.name||participant.participant_name||'Selecție')+(line.value!==undefined?' '+line.value:'')),odd:dec,source:String(book)};if(Number.isFinite(dec)&&dec>1&&allowedOdd(item))odds.push(item);
      }
      found.push({id:'rd-'+x.event_id,home,away,league:x.league?.name||x.sport?.name||'TheRundown',date:x.event_date||date+'T12:00:00Z',odds});
     }
-   }catch(e){errors.push('TheRundown '+date+': '+String(e));}}
+   }catch(e){errors.push('TheRundown '+date+': '+roError(e));}}
   }
   const unique=[...new Map(found.map(x=>[x.home+'|'+x.away+'|'+x.date.slice(0,10),x])).values()];
   M(unique);const oddsCount=unique.filter(x=>x.odds.length>0).length;
