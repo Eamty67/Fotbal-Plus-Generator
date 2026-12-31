@@ -22,15 +22,17 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npx cap add android
-      - name: Keep Android signing key stable and increment app version
+      - name: Configure persistent signing key and Android version
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          mkdir -p "$HOME/.android"
-          cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
-          test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          KEY_CERT="$(keytool -exportcert -alias androiddebugkey -keystore "$HOME/.android/debug.keystore" -storepass android | sha256sum | awk '{print tolower($1)}')"
-          echo "Certificat SHA-256 al cheii persistente: $KEY_CERT"
+          set -e
+          KEYSTORE="$GITHUB_WORKSPACE/.github/keys/debug.keystore"
+          test -s "$KEYSTORE" || { echo "Cheia persistentă lipsește"; exit 1; }
+          keytool -list -keystore "$KEYSTORE" -storepass android -alias androiddebugkey >/dev/null
+          KEY_CERT="$(keytool -exportcert -alias androiddebugkey -keystore "$KEYSTORE" -storepass android | sha256sum | awk '{print tolower($1)}')"
+          echo "Se folosește certificatul persistent: $KEY_CERT"
+          export KEYSTORE
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -49,12 +51,31 @@ jobs:
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
               source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
+          signing = '''
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getenv("KEYSTORE"))
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+          '''
+          if "signingConfigs {" not in source:
+              match = re.search(r'android\\s*\\{', source)
+              if not match:
+                  raise SystemExit("Nu am găsit blocul android")
+              source = source[:match.end()] + signing + source[match.end():]
+          source, count = re.subn(r'(buildTypes\\s*\\{\\s*debug\\s*\\{)', r'\\1\\n            signingConfig signingConfigs.debug', source, count=1)
+          if count == 0:
+              raise SystemExit("Nu am putut lega buildType debug de cheia persistentă")
           gradle.write_text(source)
-          print(f"Android version: 1.0.{number} ({number})")
+          print(f"Android version: 1.0.{number} ({number}); signingConfig debug explicit")
           PY
       - run: npx cap sync android
       - name: Install selected 3D Fotbal Plus icon
         run: |
+          set -e
           ICON="assets/fotbal-plus-icon.jpg"
           test -s "$ICON" || { echo "Imaginea oficială Fotbal Plus lipsește"; exit 1; }
           RES="android/app/src/main/res"
@@ -85,30 +106,29 @@ jobs:
             if [ "$attempt" -lt 4 ]; then sleep $((attempt * 20)); fi
           done
           exit 1
-      - name: Verify APK update compatibility and launcher icon
+      - name: Verify persistent APK signature, package version and icon
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
+          set -e
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          KEYSTORE="$HOME/.android/debug.keystore"
+          KEYSTORE="$GITHUB_WORKSPACE/.github/keys/debug.keystore"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          test -n "$APKSIGNER" || { echo "apksigner nu a fost găsit"; exit 1; }
-          test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
+          test -n "$APKSIGNER" && test -n "$AAPT"
           "$APKSIGNER" verify --verbose "$APK"
           APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
           KEY_CERT="$(keytool -exportcert -alias androiddebugkey -keystore "$KEYSTORE" -storepass android | sha256sum | awk '{print tolower($1)}')"
           echo "Certificat APK: $APK_CERT"
-          echo "Certificat cheie persistentă: $KEY_CERT"
-          test -n "$APK_CERT" && test "$APK_CERT" = "$KEY_CERT" || { echo "EROARE: APK-ul nu este semnat cu cheia persistentă din .github/keys/debug.keystore"; exit 1; }
-          echo "Semnătura APK corespunde exact cheii persistente folosite la build."
+          echo "Certificat cheie: $KEY_CERT"
+          test -n "$APK_CERT" && test "$APK_CERT" = "$KEY_CERT" || { echo "EROARE: APK semnat cu alt certificat decât .github/keys/debug.keystore"; exit 1; }
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
-          test -s "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" || { echo "Definiția adaptive launcher icon lipsește din surse"; exit 1; }
-          grep -q '<adaptive-icon' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Definiția adaptive icon este invalidă"; exit 1; }
-          grep -q '@mipmap/ic_launcher' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Adaptive icon nu indică imaginea 3D selectată"; exit 1; }
-          echo "$RESOURCES" | grep -q 'ic_launcher' || { echo "Resursa launcher ic_launcher lipsește din APK"; exit 1; }
-          echo "Verificat: APK semnat cu cheia persistentă, identitate aplicație, versionCode și adaptive launcher icon incluse."
+          test -s "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
+          grep -q '<adaptive-icon' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          grep -q '@mipmap/ic_launcher' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          echo "$RESOURCES" | grep -q 'ic_launcher'
+          echo "OK: certificat identic cu cheia persistentă, pachet și icon verificate."
       - uses: actions/upload-artifact@v4
         with:
           name: fotbal-plus-generator-apk
