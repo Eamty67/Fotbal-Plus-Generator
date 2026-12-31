@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Use the React plugin factory to provide a valid Vite plugin instance.
+// Keep the React plugin compatible with the Vite type instance installed by npm.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react() as any],
 });
