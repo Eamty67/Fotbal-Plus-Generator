@@ -8,6 +8,9 @@ async function apiGet(url:string,headers:Record<string,string>={}){const r=await
 const days=Array.from({length:3},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d});
 const iso=(d:Date)=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const fmt=(s:string)=>new Date(s).toLocaleString('ro-RO',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const isExcludedMarket=(market:string,selection='')=>/(correct\\s*score|exact\\s*score|scor\\s*corect|handicap|spread|asian|\\bhcp\\b)/i.test(String(market||'')+' '+String(selection||''));
+const isGoalRangeMarket=(market:string)=>/(goal\\s*range|goals?\\s*range|total\\s*goals?\\s*range|multigol|interval\\s*(de\\s*)?goluri)/i.test(String(market||''));
+const allowedOdd=(odd:Odd)=>!isExcludedMarket(odd.market,odd.selection);
 const roText=(value:string)=>{
  const raw=String(value||'').trim(); if(!raw)return raw;
  const key=raw.toLowerCase().replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();
@@ -19,7 +22,7 @@ const roText=(value:string)=>{
   'first half winner':'Câștigătorul primei reprize','1st half winner':'Câștigătorul primei reprize',
   'second half winner':'Câștigătorul reprizei a doua','2nd half winner':'Câștigătorul reprizei a doua',
   'goals over/under':'Total goluri – Peste/Sub','total goals':'Total goluri','total':'Total goluri',
-  'exact score':'Scor corect','correct score':'Scor corect','odd/even':'Număr impar/par',
+  'goal range':'Interval de goluri','goals range':'Interval de goluri','total goals range':'Interval de goluri','multigol':'Interval de goluri','odd/even':'Număr impar/par',
   'team to score first':'Prima echipă care marchează','first team to score':'Prima echipă care marchează',
   'last team to score':'Ultima echipă care marchează','clean sheet':'Fără gol primit',
   'winning margin':'Diferența victoriei','result':'Rezultatul meciului'
@@ -37,7 +40,7 @@ const roText=(value:string)=>{
   .replace(/First Half/ig,'Prima repriză').replace(/Second Half/ig,'Repriza a doua')
   .replace(/Half Time/ig,'Pauză').replace(/Full Time/ig,'Final')
   .replace(/Match Winner/ig,'Rezultatul meciului').replace(/Match Result/ig,'Rezultatul meciului')
-  .replace(/Double Chance/ig,'Șansă dublă').replace(/Exact Score|Correct Score/ig,'Scor corect')
+  .replace(/Double Chance/ig,'Șansă dublă').replace(/Goal Range|Goals Range|Total Goals Range|Multigol/ig,'Interval de goluri')
   .replace(/Total Goals/ig,'Total goluri').replace(/Over/ig,'Peste').replace(/Under/ig,'Sub')
   .replace(/Home/ig,'Gazde').replace(/Away/ig,'Oaspeți').replace(/Draw/ig,'Egal')
   .replace(/Yes/ig,'Da').replace(/No/ig,'Nu')
@@ -48,7 +51,7 @@ const roText=(value:string)=>{
 function App(){
  const [page,S]=useState('Meciuri'),[day,D]=useState(0),[matches,M]=useState<Match[]>([]),[busy,B]=useState(false),[msg,Q]=useState('Adaugă cheile API în Setări, apoi testează fiecare furnizor.'),[keys,K]=useState<any>(()=>JSON.parse(localStorage.getItem('fp2_keys')||'{}')),[chosen,C]=useState<Pick[]>(()=>JSON.parse(localStorage.getItem('fp2_manual')||'[]')),[tickets,T]=useState<Pick[][]>([[],[]]),[detail,H]=useState<string|null>(null),[testResults,TR]=useState<Record<string,string>>({}),[manualHome,MH]=useState(''),[manualAway,MA]=useState(''),[manualMarket,MM]=useState('1X2'),[manualSelection,MS]=useState('1'),[manualOdd,MO]=useState('');
  const visible=matches.filter(m=>m.date.slice(0,10)===iso(days[day]));
- const allOdds=useMemo(()=>visible.flatMap(m=>m.odds.map(o=>({match:m,...o}))),[visible]);
+ const allOdds=useMemo(()=>visible.flatMap(m=>m.odds.filter(allowedOdd).map(o=>({match:m,...o}))),[visible]);
  useEffect(()=>{localStorage.setItem('fp2_keys',JSON.stringify(keys));},[keys]);
  useEffect(()=>{localStorage.setItem('fp2_manual',JSON.stringify(chosen));},[chosen]);
  async function testApi(id:string){
@@ -75,7 +78,7 @@ function App(){
      for(const event of oj.response||[])for(const book of event.bookmakers||[])for(const bet of book.bets||[])for(const selection of bet.values||[]){
       const odd=Number(selection.odd);if(!Number.isFinite(odd)||odd<=1)continue;
       const list=byFixture.get(Number(event.fixture?.id))||[];
-      list.push({market:roText(bet.name||'Piață'),selection:roText(String(selection.value||'Selecție')),odd,source:book.name||'API-Football'});
+      const item:Odd={market:roText(bet.name||'Piață'),selection:roText(String(selection.value||'Selecție')),odd,source:book.name||'API-Football'};if(allowedOdd(item))list.push(item);
       byFixture.set(Number(event.fixture?.id),list);
      }
      for(const match of dayMatches){const fixtureId=Number(match.id.replace('af-',''));match.odds=byFixture.get(fixtureId)||[];
@@ -121,7 +124,7 @@ function App(){
   B(false);
  }
  function add(p:Pick){C(v=>v.some(x=>x.match.id===p.match.id&&x.market===p.market&&x.selection===p.selection)?v:[...v,p]);}
- function generateTicket(index:number){const sorted=[...allOdds].sort((a,b)=>b.odd-a.odd).slice(index*8,index*8+8);T(v=>v.map((t,i)=>i===index?sorted.map(o=>({match:o.match,market:o.market,selection:o.selection,odd:o.odd})):t));}
+ function generateTicket(index:number){const sorted=[...allOdds.filter(o=>allowedOdd(o))].sort((a,b)=>b.odd-a.odd).slice(index*8,index*8+8);T(v=>v.map((t,i)=>i===index?sorted.map(o=>({match:o.match,market:o.market,selection:o.selection,odd:o.odd})):t));}
  function addManualMatch(){if(!manualHome.trim()||!manualAway.trim()||!manualSelection.trim()||!(Number(manualOdd)>1)){return;}const m:Match={id:'manual-'+Date.now(),home:manualHome.trim(),away:manualAway.trim(),league:'Adăugat manual',date:new Date().toISOString(),odds:[]};add({match:m,market:roText(manualMarket),selection:roText(manualSelection),odd:Number(manualOdd)});MH('');MA('');MS('1');MO('');}
  const back=()=>S('Meciuri');
  return <div className="app">
