@@ -1,1 +1,10 @@
-# Fotbal Plus Generator\n\nAplicație nouă, construită separat de RobotFotbal. Interfață originală inspirată de tiparul platformelor de analiză fotbalistică: meciuri, piețe, probabilități, Value Bets, statistici și generator de bilete. Nu folosește codul sau materialele proprietare BetMines.\n\n## Rulare\n\n```bash\nnpm install\nnpm run dev\n```\n\n## Date reale\n\nConfigurează `VITE_API_FOOTBALL_KEY` cu cheia API-Football în mediul de build. Fără cheie, aplicația nu inventează meciuri sau cote: afișează starea fără date. Endpoint-ul curent încarcă programul meciurilor; cotele și statisticile detaliate necesită integrarea endpoint-urilor și drepturile planului API folosit.\n\n## Build\n\n`npm run build` produce aplicația web în `dist/`. GitHub Actions verifică build-ul la fiecare push.\n\nProbabilitatea implicită afișată la Value Bets este calculată strict ca 1/cotă și este etichetată ca atare; nu reprezintă un model predictiv calibrat.\n
+# Fotbal Plus — reconstruit de la zero
+
+Proiect Android nou, cu interfață și structură de cod independente de implementările anterioare.
+
+## Motoare
+- SofaScore: preluare program real pentru ziua curentă și următoarele două zile.
+- Motor propriu: modul separat; nu publică probabilități până la conectarea și validarea istoricului statistic.
+
+## Build
+GitHub Actions construiește APK-ul debug la fiecare push pe `fresh-from-zero`.

@@ -1,17 +1,3 @@
-import type { CapacitorConfig } from '@capacitor/cli';
-
-const config: CapacitorConfig = {
-  appId: 'com.fotbalplus.generator',
-  appName: 'Fotbal Plus Generator',
-  webDir: 'dist',
-  server: {
-    androidScheme: 'https',
-  },
-  plugins: {
-    CapacitorHttp: {
-      enabled: true,
-    },
-  },
-};
-
+import type { CapacitorConfig } from "@capacitor/cli";
+const config: CapacitorConfig = { appId: "com.fotbalplus.zero", appName: "Fotbal Plus", webDir: "dist", bundledWebRuntime: false };
 export default config;
