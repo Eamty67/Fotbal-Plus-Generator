@@ -70,7 +70,35 @@ function App(){
  const addManualPick=(market:MatchAnalysis['markets'][number])=>{if(!selectedFixture||!analysis)return;const probability=impliedProbability(market,analysis.markets);const question='Adaugi această cotă în BILETELE MELE?\n\n'+selectedFixture.home+' – '+selectedFixture.away+'\n'+market.market+' · '+market.selection+'\nCasă: '+market.bookmaker+'\nCotă reală: '+market.odd.toFixed(2)+'\nProbabilitate implicită din cotele pieței: '+pct(probability);if(!window.confirm(question))return;const item:Pick={id:fixtureKey(selectedFixture)+'|'+market.market+'|'+market.selection+'|'+market.bookmaker,fixture:selectedFixture,market:market.market,selection:market.selection,bookmaker:market.bookmaker,odd:market.odd,probability};setManualPicks(prev=>{const next=prev.some(x=>x.id===item.id)?prev:[...prev,item];localStorage.setItem('fp2_manual_picks',JSON.stringify(next));return next;});};
  const removeManualPick=(id:string)=>setManualPicks(prev=>{const next=prev.filter(x=>x.id!==id);localStorage.setItem('fp2_manual_picks',JSON.stringify(next));return next;});
  const saveManualTicket=()=>{if(!manualPicks.length){window.alert('Adaugă cel puțin o cotă în biletul tău.');return;}const next=[{id:String(Date.now()),createdAt:new Date().toISOString(),picks:manualPicks},...manualTickets];setManualTickets(next);localStorage.setItem('fp2_manual_tickets',JSON.stringify(next));setManualPicks([]);localStorage.setItem('fp2_manual_picks','[]');};
- const generateProgramTickets=()=>{const candidates=fallbackPickList(fixtures);if(candidates.length<2){window.alert('Nu există suficiente meciuri cu cote reale disponibile pentru a genera două bilete.');return;}const split=Math.ceil(candidates.length/2);const first=candidates.slice(0,Math.min(5,split));const second=candidates.slice(split,split+5);if(!second.length){window.alert('Sunt disponibile prea puține selecții distincte pentru două bilete.');return;}const now=new Date().toISOString();const next=[{id:'program-'+Date.now()+'-1',createdAt:now,picks:first},{id:'program-'+Date.now()+'-2',createdAt:now,picks:second},...generatedTickets];setGeneratedTickets(next);localStorage.setItem('fp2_generated_tickets',JSON.stringify(next));setTicketTab('program');setPage('bilete');};
+ const generateProgramTickets=()=>{
+  // Selecția se face global, pe toate cele trei zile, nu pe ziua afișată în interfață.
+  const allCandidates=fallbackPickList(fixtures)
+   .filter(p=>p.probability!==null&&p.probability>0&&[0,1,2].some(n=>fixtureDate(p.fixture)===dayKey(n)))
+   .sort((a,b)=>(b.probability??0)-(a.probability??0));
+  if(allCandidates.length<3){window.alert('Nu există suficiente meciuri cu cote reale și probabilități calculabile în următoarele trei zile.');return;}
+  const tickets:Pick[][]=[[],[],[]];
+  const used=new Set<string>();
+  // Fiecare bilet primește cele mai bune opțiuni disponibile din fiecare zi.
+  for(let dayIndex=0;dayIndex<3;dayIndex++){
+   const dayPicks=allCandidates.filter(p=>fixtureDate(p.fixture)===dayKey(dayIndex));
+   for(let ticketIndex=0;ticketIndex<3;ticketIndex++){
+    const pick=dayPicks.find(p=>!used.has(p.id));
+    if(pick){tickets[ticketIndex].push(pick);used.add(pick.id);}
+   }
+  }
+  // Completează fiecare bilet cu următoarele probabilități cele mai mari din întregul interval.
+  for(let ticketIndex=0;ticketIndex<3;ticketIndex++){
+   for(const pick of allCandidates){
+    if(tickets[ticketIndex].length>=5)break;
+    if(!used.has(pick.id)){tickets[ticketIndex].push(pick);used.add(pick.id);}
+   }
+  }
+  const ready=tickets.filter(t=>t.length>0);
+  if(ready.length<3){window.alert('Nu sunt suficiente selecții distincte pentru trei bilete. Au fost găsite '+allCandidates.length+' meciuri eligibile.');return;}
+  const now=new Date().toISOString();
+  const next=[...ready.map((picks,i)=>({id:'program-'+Date.now()+'-'+(i+1),createdAt:now,picks})),...generatedTickets];
+  setGeneratedTickets(next);localStorage.setItem('fp2_generated_tickets',JSON.stringify(next));setTicketTab('program');setPage('bilete');
+ };
  const tabs:[Page,string,any][]=[['azi','Acasă',Home],['meciuri','Meciuri',CalendarDays],['analiza','Analiză',TrendingUp],['bilete','Bilete',Ticket],['setari','API',Settings2]];
  const field=(id:keyof Config,label:string,placeholder:string)=><label className="api-field"><span>{label}</span><input value={config[id]} onChange={e=>setConfig(p=>({...p,[id]:e.target.value}))} placeholder={placeholder} type={id==='telegramToken'?'password':'text'} autoComplete="off"/>{id==='telegramToken'&&<small>Tokenul este păstrat local pe telefon.</small>}</label>;
  const testRow=(id:string)=><div className="api-test"><button onClick={()=>void test(id)} disabled={!!tests[id]?.busy}>{tests[id]?.busy?'Se testează…':'Testează conexiunea'}</button>{tests[id]&&<p className={tests[id].ok?'ok':'bad'}>{tests[id].ok?'✓ ':'! '}{tests[id].message}</p>}</div>;
