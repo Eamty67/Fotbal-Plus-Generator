@@ -18,7 +18,7 @@ const pct=(n:number|null)=>n===null?"—":n.toFixed(1)+"%";
 const avg=(n:number|null)=>n===null?"—":n.toFixed(2);
 const dateLabel=(ts:number)=>new Date(ts*1000).toLocaleString("ro-RO",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
 const teamNames=(rows:HistoricalMatch[])=>[...new Set(rows.flatMap(m=>[m.home,m.away]))].sort((a,b)=>a.localeCompare(b,"ro"));
-function App(){
+export default function App(){
  const [page,setPage]=useState<Page>("Acasă"),[previous,setPrevious]=useState<Page>("Acasă");
  const [fixtures,setFixtures]=useState<Fixture[]>([]),[history,setHistory]=useState<HistoricalMatch[]>(()=>read("bmotor_history",[]));
  const [results,setResults]=useState<EngineResult[]>([]),[apis,setApis]=useState<ApiConfig>(()=>read("bimotor_api_config",{apiFootball:"",footballData:"",rundown:""}));
