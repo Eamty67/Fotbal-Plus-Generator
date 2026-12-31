@@ -52,7 +52,7 @@ function App(){
   const results=await Promise.allSettled(dates.map(date=>getFixtures(date,cfg)));
   const all:Fixture[]=[];const failures:string[]=[];
   results.forEach((r,i)=>{if(r.status==='fulfilled')all.push(...r.value);else failures.push(dates[i]+': '+(r.reason instanceof Error?r.reason.message:String(r.reason)));});
-  const unique=Array.from(new Map(all.map(f=>[fixtureDate(f)+'|'+clean(f.home)+'|'+clean(f.away),f])).values()).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.kickoff||'').localeCompare(b.kickoff||'')));
+  const unique=Array.from(new Map(all.map(f=>[fixtureDate(f)+'|'+clean(f.home)+'|'+clean(f.away),f])).values()).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.kickoff||'').localeCompare(b.kickoff||''));
   setFixtures(unique);
   if(!unique.length&&failures.length)setError(failures.join(' | '));else if(!unique.length)setError('Nu au fost găsite meciuri. Verifică API-urile din Setări.');
   setLoading(false);
