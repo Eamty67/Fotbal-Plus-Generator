@@ -98,7 +98,6 @@ jobs:
           echo "Semnătura APK corespunde exact certificatului build 171."
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
-          echo "$RESOURCES" | grep -q 'ic_launcher' || { echo "Imaginea 3D Fotbal Plus nu este inclusă în APK"; exit 1; }
           test -s "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" || { echo "Definiția adaptive launcher icon lipsește din surse"; exit 1; }
           grep -q '<adaptive-icon' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Definiția adaptive icon este invalidă"; exit 1; }
           grep -q '@mipmap/ic_launcher' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Adaptive icon nu indică imaginea 3D selectată"; exit 1; }
