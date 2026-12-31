@@ -25,8 +25,8 @@ async function sofaFixtures(date: Date): Promise<Fixture[]> {
   const day = dayKey(date);
   const p = await json(`${SOFA}/sport/football/scheduled-events/${day}`);
   return (p.events ?? []).map((e: any) => ({
-    id: Number(e.id), home: String(e.homeTeam?.name ?? "Gazde"),
-    away: String(e.awayTeam?.name ?? "Oaspeți"), timestamp: Number(e.startTimestamp ?? 0),
+    id: Number(e.id), home: String(e.homeTeam?.name ?? "Gazde"), homeId: Number(e.homeTeam?.id ?? 0) || undefined,
+    away: String(e.awayTeam?.name ?? "Oaspeți"), awayId: Number(e.awayTeam?.id ?? 0) || undefined, timestamp: Number(e.startTimestamp ?? 0),
     tournament: String(e.tournament?.name ?? "Competiție"),
     status: String(e.status?.description ?? "Programat")
   }));
@@ -36,8 +36,8 @@ async function apiFootball(date: string, key: string): Promise<Fixture[]> {
     { "x-apisports-key": key });
   if (p.errors && Object.keys(p.errors).length) throw new Error(JSON.stringify(p.errors));
   return (p.response ?? []).map((x: any) => ({
-    id: Number(x.fixture?.id), home: String(x.teams?.home?.name ?? "Gazde"),
-    away: String(x.teams?.away?.name ?? "Oaspeți"),
+    id: Number(x.fixture?.id), home: String(x.teams?.home?.name ?? "Gazde"), homeId: Number(x.teams?.home?.id ?? 0) || undefined,
+    away: String(x.teams?.away?.name ?? "Oaspeți"), awayId: Number(x.teams?.away?.id ?? 0) || undefined,
     timestamp: Math.floor(new Date(x.fixture?.date).getTime() / 1000),
     tournament: String(x.league?.name ?? "Competiție"),
     status: String(x.fixture?.status?.long ?? "Programat")
@@ -47,8 +47,8 @@ async function footballData(date: string, key: string): Promise<Fixture[]> {
   const p = await json("https://api.football-data.org/v4/matches?dateFrom=" + date + "&dateTo=" + date,
     { "X-Auth-Token": key });
   return (p.matches ?? []).map((x: any) => ({
-    id: Number(x.id), home: String(x.homeTeam?.name ?? "Gazde"),
-    away: String(x.awayTeam?.name ?? "Oaspeți"),
+    id: Number(x.id), home: String(x.homeTeam?.name ?? "Gazde"), homeId: Number(x.homeTeam?.id ?? 0) || undefined,
+    away: String(x.awayTeam?.name ?? "Oaspeți"), awayId: Number(x.awayTeam?.id ?? 0) || undefined,
     timestamp: Math.floor(new Date(x.utcDate).getTime() / 1000),
     tournament: String(x.competition?.name ?? "Competiție"),
     status: String(x.status ?? "SCHEDULED")
