@@ -12,7 +12,7 @@ const iso=(d:Date)=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.get
 const fmt=(s:string)=>new Date(s).toLocaleString('ro-RO',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 const SUPPORTED_MARKET_GROUPS=[
  'Rezultat final 1X2','Pauză/Final 1X2','Câștigător prima repriză 1X2','Câștigător repriza a doua 1X2',
- 'Goluri total 1–3','Goluri total 1–4','Goluri total 1–5','Goluri total 1–6','Goluri total 2–3','Goluri total 2–4','Goluri total 2–6','Goluri total 3–5','Goluri total 3–6',
+ 'Goluri total 1–3','Goluri total 1–4','Goluri total 1–5','Goluri total 2–3','Goluri total 2–4','Goluri total 2–6','Goluri total 3–5','Goluri total 3–6',
  'Ambele echipe marchează','Ambele echipe nu marchează','Goluri gazde 1–3','Goluri oaspeți 1–3',
  'Goluri prima repriză 1–3','Goluri prima repriză 2–4','Goluri prima repriză 3–5',
  'Goluri repriza a doua 1–3','Goluri repriza a doua 2–4','Goluri repriza a doua 3–5',
@@ -31,7 +31,7 @@ const allowedOdd=(odd:Odd)=>{
  const second=/second half|2nd half|repriza a doua/i.test(market);
  const psf=/half.?time.?full.?time|ht\s*[\\/&-]\s*ft|pauză.?final/i.test(market);
  const btts=/both teams|btts|ambele echipe/i.test(market);
- const goals=/goal|goluri|multigol|over.?under/i.test(market);
+ const goals=/goal|goluri|multigol|over.?under/i.test(market)||isGoalRangeMarket(market);
  const cards=/card|cartonaș/i.test(market);
  const corners=/corner|cornere/i.test(market);
  if(result&&!half&&!second&&!psf)return /^(1|x|2|home|draw|away|gazde|oaspeți|egal)$/i.test(selection)||/match winner|match result|full.?time result|1x2|rezultatul/i.test(market);
@@ -42,8 +42,8 @@ const allowedOdd=(odd:Odd)=>{
   const range=combined.match(/(\d+)\s*[-–]\s*(\d+)/);
   if(!range)return false;
   const pair=range[1]+'-'+range[2];
-  const allowed=['1-3','1-4','1-5','1-6','2-3','2-4','2-6','3-5','3-6'];
-  if(half||second)return ['1-3','2-4','3-5'].includes(pair);
+  const allowed=['1-3','1-4','1-5','2-3','2-4','2-6','3-5','3-6'];
+  if(half||second)return false;
   return allowed.includes(pair);
  }
  if(cards||corners){
@@ -238,19 +238,19 @@ function App(){
    if(!list.some(x=>x.market===p.market&&x.selection===p.selection))list.push(p);
    byMatch.set(o.match.id,list);
   }
-  const rank=(a:Pick,b:Pick)=>{
-   const ap=a.learnedProbability??a.probability,bp=b.learnedProbability??b.probability;
-   if(typeof ap==='number'&&typeof bp==='number'&&ap!==bp)return bp-ap;
-   if(typeof ap==='number'&&typeof bp!=='number')return -1;
-   if(typeof bp==='number'&&typeof ap!=='number')return 1;
-   return a.odd-b.odd;
-  };
+  // Prefer probability explicitly supplied by the API; when absent, use the
+  // bookmaker's implied probability (1 / decimal odds) only as a ranking proxy.
+  const score=(p:Pick)=>typeof p.probability==='number'?p.probability:100/p.odd;
+  const rank=(a:Pick,b:Pick)=>score(b)-score(a);
+  // Exactly one highest-ranked market is selected for each fixture.
   const selected:Pick[]=[];
   for(const list of byMatch.values()){
    list.sort(rank);
-   selected.push(list[Math.min(variant,list.length-1)]);
+   if(list.length)selected.push(list[0]);
   }
-  return selected.sort(rank).slice(0,15);
+  // Split the best unique fixtures into two non-overlapping 15-match tickets.
+  const ranked=selected.sort(rank);
+  return ranked.slice(variant*15,(variant+1)*15);
  }
  function generateTicket(index:number){
   const picks=buildAutomaticTicket(index);
