@@ -27,13 +27,36 @@ jobs:
           mkdir -p "$HOME/.android"
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
-          echo "Cheia stabilă a buildului 171 instalată; Gradle folosește semnarea debug implicită."
+          echo "Aplic semnarea explicită cu cheia verificată din buildul 171."
           python3 - <<'PY'
           import os, re
           from pathlib import Path
           gradle = Path("android/app/build.gradle")
           source = gradle.read_text()
           number = int(os.environ["BUILD_NUMBER"])
+          signing = """
+              signingConfigs {
+                  stableDebug {
+                      storeFile file("$rootDir/../.github/keys/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+          """
+          if "stableDebug" not in source:
+              android_match = re.search(r"android\\s*\\{", source)
+              if not android_match:
+                  raise SystemExit("Nu am găsit blocul android în build.gradle")
+              source = source[:android_match.end()] + "\\n" + signing + source[android_match.end():]
+          build_types = re.search(r"buildTypes\\s*\\{", source)
+          if not build_types:
+              raise SystemExit("Nu am găsit buildTypes în build.gradle")
+          if not re.search(r"debug\\s*\\{[^}]*signingConfig\\s+signingConfigs\\.stableDebug", source, re.S):
+              source = source[:build_types.end()] + '\\n            debug { signingConfig signingConfigs.stableDebug }' + source[build_types.end():]
+          key = Path(".github/keys/debug.keystore")
+          if not key.is_file() or key.stat().st_size == 0:
+              raise SystemExit("Cheia stabilă lipsește")
           source, count = re.subn(r'versionCode\s*=?\s*\d+', f'versionCode {number}', source, count=1)
           if count == 0:
               match = re.search(r'defaultConfig\s*\{', source)
@@ -47,7 +70,7 @@ jobs:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
               source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
           gradle.write_text(source)
-          print(f"Android version: 1.0.{number} ({number}); signing flow restored from successful build 171")
+          print(f"Android version: 1.0.{number} ({number}); semnare debug explicită cu cheia buildului 171")
           PY
       - run: npx cap sync android
       - name: Install selected 3D Fotbal Plus icon
