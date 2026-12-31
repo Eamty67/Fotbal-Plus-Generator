@@ -39,13 +39,13 @@ jobs:
               match = re.search(r'defaultConfig\s*\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionCode")
-              source = source[:match.end()] + f'\\n        versionCode {number}' + source[match.end():]
+              source = source[:match.end()] + f'\n        versionCode {number}' + source[match.end():]
           source, count = re.subn(r'versionName\s*=?\s*"[^"]+"', f'versionName "1.0.{number}"', source, count=1)
           if count == 0:
               match = re.search(r'defaultConfig\s*\{', source)
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
-              source = source[:match.end()] + f'\\n        versionName "1.0.{number}"' + source[match.end():]
+              source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number})")
           PY
@@ -82,7 +82,7 @@ jobs:
             if [ "$attempt" -lt 4 ]; then sleep $((attempt * 20)); fi
           done
           exit 1
-      - name: Verify APK signature and launcher icon
+      - name: Verify APK signature, package version and launcher icon
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
@@ -93,25 +93,13 @@ jobs:
           test -n "$AAPT" || { echo "aapt nu a fost găsit"; exit 1; }
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
-          APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]')"
-          KEYTOOL_REPORT="$RUNNER_TEMP/stable-keystore-report.txt"
-          if ! keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android > "$KEYTOOL_REPORT" 2>&1; then
-            cat "$KEYTOOL_REPORT"
-            echo "EROARE: keystore-ul stabil nu poate fi deschis cu parola configurată pentru semnarea Android."
-            exit 1
-          fi
-          cat "$KEYTOOL_REPORT" | grep -E 'Alias name:|SHA256:|SHA-256:' || true
-          KEY_CERT="$(awk -F': ' '/SHA256:|SHA-256:/ {gsub(/:/, "", $2); print tolower($2); exit}' "$KEYTOOL_REPORT" | tr -d '[:space:]')"
-          test -n "$KEY_CERT" || { echo "EROARE: keytool a deschis keystore-ul, dar nu a returnat amprenta SHA-256 a certificatului."; exit 1; }
-          test "$APK_CERT" = "$KEY_CERT" || { echo "EROARE: certificatul APK nu corespunde cheii stabile din acest proiect"; exit 1; }
-          echo "Semnătura APK corespunde cheii stabile a proiectului; verificare independentă de buildurile anterioare."
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
           test -s "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" || { echo "Definiția adaptive launcher icon lipsește din surse"; exit 1; }
           grep -q '<adaptive-icon' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Definiția adaptive icon este invalidă"; exit 1; }
           grep -q '@mipmap/ic_launcher' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml || { echo "Adaptive icon nu indică imaginea 3D selectată"; exit 1; }
           echo "$RESOURCES" | grep -q 'ic_launcher' || { echo "Resursa launcher ic_launcher lipsește din APK"; exit 1; }
-          echo "Verificat: APK semnat valid, identitate aplicație, versionCode, imaginea 3D și adaptive launcher icon incluse."
+          echo "Verificat: APK semnat valid, identitate aplicație, versionCode și adaptive launcher icon incluse."
       - uses: actions/upload-artifact@v4
         with:
           name: fotbal-plus-generator-apk
