@@ -1,4 +1,4 @@
-name: Build Fotbal Plus de la zero
+name: Build B Motor Plus
 on:
   push:
     branches: [fresh-from-zero]
@@ -21,6 +21,17 @@ jobs:
       - run: npm run build
       - run: npx cap add android
       - run: npx cap sync android
+      - name: Apply B Motor Plus Android launcher icon
+        run: |
+          mkdir -p android/app/src/main/res/drawable
+          cat > android/app/src/main/res/drawable/ic_bmotor_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+            <path android:fillColor="#102B26" android:pathData="M0,0h48v48h-48z"/>
+            <path android:fillColor="#19C887" android:strokeColor="#D9FFF0" android:strokeWidth="1.5" android:pathData="M24,5a18,18 0,1 0,0 36a18,18 0,1 0,0 -36"/>
+            <path android:fillColor="#00000000" android:strokeColor="#F4FFF9" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M24,14l8,6 -3,10h-10l-3,-10z M16,20l-7,-2 M18,30l-7,3 M32,30l7,3 M32,20l7,-2 M24,30v9"/>
+          </vector>
+          EOF
+          sed -i 's|@mipmap/ic_launcher|@drawable/ic_bmotor_launcher|g' android/app/src/main/AndroidManifest.xml
       - name: Build APK
         run: |
           cd android
@@ -34,7 +45,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: fotbal-plus-zero-apk
+          name: b-motor-plus-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
