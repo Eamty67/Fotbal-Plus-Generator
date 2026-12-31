@@ -28,7 +28,7 @@ jobs:
           cp .github/keys/debug.keystore "$HOME/.android/debug.keystore"
           test -s "$HOME/.android/debug.keystore" || { echo "Cheia Android lipsește sau este goală"; exit 1; }
           # Alias names are case-sensitive; discover the stored alias instead of guessing it.
-          KEY_INFO="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android 2>&1)" || {
+          KEY_INFO="$(keytool -list -v -storetype JKS -keystore "$HOME/.android/debug.keystore" -storepass android 2>&1)" || {
             echo "EROARE: cheia existentă nu poate fi deschisă cu parola debug standard."
             echo "$KEY_INFO"
             exit 1
