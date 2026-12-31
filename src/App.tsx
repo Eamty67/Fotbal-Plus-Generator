@@ -170,6 +170,42 @@ function App(){
   T(v=>v.map((t,i)=>i===index?picks:t));LM('Biletul '+(index+1)+' a fost generat cu '+picks.length+' meciuri, pe baza probabilităților API.');
 }
 
+ async function refreshTicketResults(){
+  if(!keys.apiFootball)return;
+  const pending=[...tickets.flat(),...chosen].filter(p=>(p.status||'pending')==='pending'&&p.match.id.startsWith('af-')&&new Date(p.match.date).getTime()<Date.now());
+  if(!pending.length)return;
+  try{
+   const dates=[...new Set(pending.map(p=>p.match.date.slice(0,10)))],fixtures=new Map<string,any>();
+   for(const date of dates){
+    const data=await apiGet('https://v3.football.api-sports.io/fixtures?date='+date+'&timezone=Europe%2FBucharest',{'x-apisports-key':keys.apiFootball});
+    for(const x of data.response||[])fixtures.set('af-'+x.fixture.id,x);
+   }
+   const norm=(s:string)=>String(s||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+   const resolve=(p:Pick,x:any):'won'|'lost'|'pending'=>{
+    const st=String(x.fixture?.status?.short||'');if(!['FT','AET','PEN'].includes(st))return 'pending';
+    const hg=Number(x.goals?.home),ag=Number(x.goals?.away);if(!Number.isFinite(hg)||!Number.isFinite(ag))return 'pending';
+    const m=(p.market||'').toLowerCase(),s=(p.selection||'').toLowerCase().trim();let won:boolean|undefined;
+    if(/1x2|rezultatul meciului|rezultatul final|match winner|match result|full.?time result/i.test(m)){
+     won=(hg>ag&&(s==='1'||s.includes('gazde')||norm(s)===norm(p.match.home)))||(hg===ag&&(s==='x'||s.includes('egal')||s==='draw'))||(ag>hg&&(s==='2'||s.includes('oaspe')||norm(s)===norm(p.match.away)));
+    }else if(/ambele echipe marcheaza|both teams to score|btts/i.test(m)){won=(hg>0&&ag>0)===(/da|yes/i.test(s));}
+    else if(/total goluri|over|under|peste|sub/i.test(m)){
+     const line=Number((s.match(/[0-9]+(?:[.,][0-9]+)?/)||[])[0]?.replace(',','.'));
+     if(Number.isFinite(line))won=(/peste|over/i.test(m+' '+s)?hg+ag>line:hg+ag<line);
+    }
+    return won===undefined?'pending':won?'won':'lost';
+   };
+   const update=(p:Pick):Pick=>{
+    const x=fixtures.get(p.match.id);if(!x)return p;const status=resolve(p,x);
+    return status==='pending'?p:{...p,status,resultCheckedAt:new Date().toISOString()};
+   };
+   const nextTickets=tickets.map(t=>t.map(update)),nextChosen=chosen.map(update);
+   const completed=[...nextTickets.flat(),...nextChosen].filter(p=>p.resultCheckedAt&&!learningRecords.some(r=>r.key===p.match.id+'|'+p.market+'|'+p.selection));
+   const records:LearningRecord[]=completed.filter(p=>typeof p.probability==='number').map(p=>({key:p.match.id+'|'+p.market+'|'+p.selection,market:p.market,prediction:(p.probability||0)/100,actual:p.status==='won'?1:0,checkedAt:p.resultCheckedAt||new Date().toISOString()}));
+   T(nextTickets);C(nextChosen);if(records.length)LR(v=>[...v,...records]);
+   if(completed.length)LM('Rezultatele oficiale au fost verificate și salvate în istoricul de învățare. Selecțiile fără rezultat final verificat rămân galbene.');
+  }catch(e){LM('Actualizarea rezultatelor nu a reușit: '+roError(e));}
+ }
+ useEffect(()=>{refreshTicketResults();const timer=window.setInterval(()=>refreshTicketResults(),30*60*1000);const onFocus=()=>refreshTicketResults();window.addEventListener('focus',onFocus);return()=>{window.clearInterval(timer);window.removeEventListener('focus',onFocus);};},[]);
  const back=()=>S('Meciuri');
  return <div className="app">
  <header><div className="logo" aria-label="Sigla 3D Fotbal Plus 2"><svg viewBox="0 0 64 64" role="img" aria-label="Minge de fotbal 3D"><defs><radialGradient id="ball3d" cx="30%" cy="22%" r="78%"><stop offset="0%" stopColor="#ffffff"/><stop offset="38%" stopColor="#dcecff"/><stop offset="72%" stopColor="#5798e8"/><stop offset="100%" stopColor="#123d82"/></radialGradient><linearGradient id="shine3d" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".95"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="#071b3a"/><circle cx="30" cy="28" r="24" fill="url(#ball3d)" stroke="#b8ddff" strokeWidth="1.5"/><path d="M30 16l8 6-3 9h-10l-3-9zM30 16l-2-9m10 15 10-2m-13 11 5 10m-15-10-9 5m14-20 8-7" fill="#102b52" stroke="#102b52" strokeWidth="2.5" strokeLinejoin="round"/><path d="M12 24Q17 5 36 7" fill="none" stroke="url(#shine3d)" strokeWidth="4" strokeLinecap="round"/><ellipse cx="23" cy="14" rx="8" ry="3" fill="#fff" opacity=".32" transform="rotate(-28 23 14)"/></svg></div><div><b>FOTBAL PLUS <i>2</i></b><small>ANALIZĂ STATISTICĂ • DATE REALE</small></div><button className="refresh" onClick={load} aria-label="Actualizează"><RefreshCw size={18}/></button></header>
