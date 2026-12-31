@@ -21,31 +21,64 @@ function App(){
    let url='',headers:Record<string,string>={};
    if(id==='apiFootball'){url='https://v3.football.api-sports.io/status';headers={'x-apisports-key':key};}
    else if(id==='footballData'){url='https://api.football-data.org/v4/competitions';headers={'X-Auth-Token':key};}
-   else {url='https://therundown.io/api/v2/sports/11/dates';headers={'X-TheRundown-Key':key};}
+   else {const today=iso(new Date());url='https://therundown.io/api/v2/sports/events/'+today+'?sport_ids=11,12,13,14,15,16,17,18,19,33,34,44,45&market_ids=1,3&main_line=true&hide_closed=true';headers={'X-TheRundown-Key':key};}
    await apiGet(url,headers);TR(v=>({...v,[id]:'Conectare reușită. Răspuns valid de la API.'}));
   }catch(e){TR(v=>({...v,[id]:'Eroare: '+String(e)}));}
  }
  async function load(){
-  B(true);Q('Se caută meciuri…');const found:Match[]=[];const errors:string[]=[];
+  B(true);Q('Se caută meciuri și cote reale…');const found:Match[]=[];const errors:string[]=[];
   for(const dt of days){const date=iso(dt);
-   if(keys.apiFootball){try{const j=await apiGet('https://v3.football.api-sports.io/fixtures?date='+date,{'x-apisports-key':keys.apiFootball});for(const x of j.response||[])found.push({id:'af-'+x.fixture.id,home:x.teams.home.name,away:x.teams.away.name,league:x.league.name,date:x.fixture.date,odds:[]});}catch(e){errors.push(String(e));}}
-   if(keys.footballData){try{const j=await apiGet('https://api.football-data.org/v4/matches?dateFrom='+date+'&dateTo='+date,{'X-Auth-Token':keys.footballData});for(const x of j.matches||[])found.push({id:'fd-'+x.id,home:x.homeTeam.name,away:x.awayTeam.name,league:x.competition.name,date:x.utcDate,odds:[]});}catch(e){errors.push(String(e));}}
-   if(keys.rundown){try{const sportIds='10,11,12,13,14,15,16,17,19,34,44,45';const url='https://therundown.io/api/v2/sports/events/'+date+'?offset='+(-new Date().getTimezoneOffset())+'&sport_ids='+sportIds+'&market_ids=1,3&affiliate_ids=19,22,23&main_line=true&hide_closed=true';const j=await apiGet(url,{'X-TheRundown-Key':keys.rundown});for(const x of j.events||[]){const teams=x.teams||[];const home=teams.find((t:any)=>t.is_home)?.name||teams[1]?.name||'Gazde';const away=teams.find((t:any)=>t.is_home===false||t.is_away)?.name||teams[0]?.name||'Oaspeți';const odds:Odd[]=[];for(const market of x.markets||[])for(const participant of market.participants||[])for(const line of participant.lines||[])for(const [book,p] of Object.entries(line.prices||{}) as any){if(p?.price==null||p.closed_at)continue;const raw=Number(p.price);const dec=raw>0?1+raw/100:1+100/Math.abs(raw);if(dec>1)odds.push({market:market.name+(line.value?' '+line.value:''),selection:participant.name||'',odd:dec,source:'TheRundown V2'});}found.push({id:'rd-'+x.event_id,home,away,league:x.schedule?.league_name||x.sport_name||'TheRundown',date:x.event_date||x.schedule?.event_date||date+'T12:00:00Z',odds});}}catch(e){errors.push('TheRundown: '+String(e));}}
+   if(keys.apiFootball){try{
+    const headers={'x-apisports-key':keys.apiFootball};
+    const j=await apiGet('https://v3.football.api-sports.io/fixtures?date='+date+'&timezone=Europe%2FBucharest',headers);
+    const dayMatches:Match[]=(j.response||[]).map((x:any)=>({id:'af-'+x.fixture.id,home:x.teams.home.name,away:x.teams.away.name,league:x.league.name,date:x.fixture.date,odds:[]}));
+    try{
+     const oj=await apiGet('https://v3.football.api-sports.io/odds?date='+date,headers);
+     const byFixture=new Map<number,Odd[]>();
+     for(const event of oj.response||[])for(const book of event.bookmakers||[])for(const bet of book.bets||[])for(const selection of bet.values||[]){
+      const odd=Number(selection.odd);if(!Number.isFinite(odd)||odd<=1)continue;
+      const list=byFixture.get(Number(event.fixture?.id))||[];
+      list.push({market:bet.name||'Piață',selection:String(selection.value||'Selecție'),odd,source:book.name||'API-Football'});
+      byFixture.set(Number(event.fixture?.id),list);
+     }
+     for(const match of dayMatches){const fixtureId=Number(match.id.replace('af-',''));match.odds=byFixture.get(fixtureId)||[];}
+     const withOdds=dayMatches.filter(x=>x.odds.length).length;
+     if(!withOdds)errors.push('API-Football '+date+': endpoint-ul de cote nu a returnat cote pentru meciurile zilei (verifică planul și accesul la API Odds).');
+    }catch(e){errors.push('Cote API-Football '+date+': '+String(e));}
+    found.push(...dayMatches);
+   }catch(e){errors.push('Meciuri API-Football '+date+': '+String(e));}}
+   if(keys.footballData){try{const j=await apiGet('https://api.football-data.org/v4/matches?dateFrom='+date+'&dateTo='+date,{'X-Auth-Token':keys.footballData});for(const x of j.matches||[])found.push({id:'fd-'+x.id,home:x.homeTeam.name,away:x.awayTeam.name,league:x.competition.name,date:x.utcDate,odds:[]});}catch(e){errors.push('Football-Data.org '+date+': '+String(e));}}
+   if(keys.rundown){try{
+    const sportIds='11,12,13,14,15,16,17,18,19,33,34,44,45';
+    const offset=new Date(date+'T12:00:00').getTimezoneOffset();
+    const url='https://therundown.io/api/v2/sports/events/'+date+'?offset='+offset+'&sport_ids='+sportIds+'&market_ids=1,3,4,5,6,7,8,9,10,11,12,94&main_line=true&hide_closed=true';
+    const j=await apiGet(url,{'X-TheRundown-Key':keys.rundown});
+    for(const x of j.events||[]){const teams=x.teams||[];const home=teams.find((t:any)=>t.is_home)?.name||teams[0]?.name||'Gazde';const away=teams.find((t:any)=>t.is_away)?.name||teams.find((t:any)=>t!==teams[0])?.name||'Oaspeți';const odds:Odd[]=[];
+     for(const market of x.markets||[])for(const participant of market.participants||[])for(const line of participant.lines||[])for(const [book,p] of Object.entries(line.prices||{}) as any){
+      if(p?.price==null||p.closed_at)continue;const raw=Number(p.price);const dec=raw>0?1+raw/100:1+100/Math.abs(raw);
+      if(Number.isFinite(dec)&&dec>1)odds.push({market:market.name||market.short_description||'Piață',selection:(participant.name||participant.participant_name||'Selecție')+(line.value!==undefined?' '+line.value:''),odd:dec,source:String(book)});
+     }
+     found.push({id:'rd-'+x.event_id,home,away,league:x.league?.name||x.sport?.name||'TheRundown',date:x.event_date||date+'T12:00:00Z',odds});
+    }
+   }catch(e){errors.push('TheRundown '+date+': '+String(e));}}
   }
-  const unique=[...new Map(found.map(x=>[x.home+'|'+x.away+'|'+x.date.slice(0,10),x])).values()];M(unique);Q(unique.length?'Meciuri găsite: '+unique.length+'. Cotele vor apărea doar când un furnizor de cote le returnează.':errors.join(' • ')||'Nu au fost găsite meciuri. Verifică API-urile.');B(false);
+  const unique=[...new Map(found.map(x=>[x.home+'|'+x.away+'|'+x.date.slice(0,10),x])).values()];
+  M(unique);const oddsCount=unique.filter(x=>x.odds.length>0).length;
+  Q(unique.length?'Meciuri găsite: '+unique.length+' · '+oddsCount+' meciuri cu cote reale.'+(errors.length?' Atenție: '+errors.join(' • '):''):errors.join(' • ')||'Nu au fost găsite meciuri. Verifică API-urile.');
+  B(false);
  }
  function add(p:Pick){C(v=>v.some(x=>x.match.id===p.match.id&&x.market===p.market&&x.selection===p.selection)?v:[...v,p]);}
  function generateTicket(index:number){const sorted=[...allOdds].sort((a,b)=>b.odd-a.odd).slice(index*8,index*8+8);T(v=>v.map((t,i)=>i===index?sorted.map(o=>({match:o.match,market:o.market,selection:o.selection,odd:o.odd})):t));}
  function addManualMatch(){if(!manualHome.trim()||!manualAway.trim()||!manualSelection.trim()||!(Number(manualOdd)>1)){return;}const m:Match={id:'manual-'+Date.now(),home:manualHome.trim(),away:manualAway.trim(),league:'Adăugat manual',date:new Date().toISOString(),odds:[]};add({match:m,market:manualMarket,selection:manualSelection,odd:Number(manualOdd)});MH('');MA('');MS('1');MO('');}
  const back=()=>S('Meciuri');
  return <div className="app">
- <header><button className="backTop" onClick={back} aria-label="Înapoi"><ChevronLeft size={20}/> Înapoi la meciuri</button><div className="logo">⚽</div><div><b>FOTBAL PLUS <i>2</i></b><small>ANALIZĂ STATISTICĂ • DATE REALE</small></div><button className="refresh" onClick={load} aria-label="Actualizează"><RefreshCw size={18}/></button></header>
+ <header><div className="logo">⚽</div><div><b>FOTBAL PLUS <i>2</i></b><small>ANALIZĂ STATISTICĂ • DATE REALE</small></div><button className="refresh" onClick={load} aria-label="Actualizează"><RefreshCw size={18}/></button></header>
  <main><div className="hero"><span>PLATFORMĂ DE ANALIZĂ</span><h1>Fotbalul, analizat<br/><em>în profunzime.</em></h1><p>Meciuri, piețe și probabilități într-un singur loc.</p></div>
  <nav className="days">{days.map((d,i)=><button key={i} className={day===i?'sel':''} onClick={()=>D(i)}>{['Astăzi','Mâine','Poimâine'][i]}<small>{d.toLocaleDateString('ro-RO',{day:'2-digit',month:'short'})}</small></button>)}</nav>
  {page==='Meciuri'&&<><div className="section"><div><small>PROGRAM</small><h2>Meciuri disponibile</h2></div><span>{visible.length} meciuri</span></div><p className="notice">{busy?'Se încarcă…':msg}</p>{visible.map(m=><article className="match" key={m.id}><div className="league">{m.league}</div><div className="teams"><b>{m.home}</b><span>VS</span><b>{m.away}</b></div><div className="meta"><span><CalendarDays size={13}/> {fmt(m.date)}</span><button onClick={()=>H(detail===m.id?null:m.id)}>Analizează</button></div>{detail===m.id&&<div className="detail"><b>Piețe și cote</b>{m.odds.length?m.odds.map((o,i)=><div className="odd" key={i}><span>{o.market} · {o.selection}</span><b>{o.odd.toFixed(2)}</b><button onClick={()=>add({match:m,market:o.market,selection:o.selection,odd:o.odd})}>Adaugă +</button></div>):<p>Nu există cote returnate pentru acest meci. Poți introduce manual selecția și cota în secțiunea „Bilet manual”.</p>}</div>}</article>)}<button className="primary" onClick={load} disabled={busy}>{busy?'Se caută…':'Actualizează meciurile'}</button></>}
  {page==='Bilete'&&<><div className="section"><div><small>GENERATOR</small><h2>Două bilete automate</h2></div></div><p className="notice">Fiecare bilet se generează separat și afișează selecțiile cu buline. Sunt folosite numai cote reale disponibile.</p><div className="ticketGrid">{[0,1].map(i=><article className="match ticketCard" key={i}><h3>Bilet automat {i+1}</h3><button className="primary" onClick={()=>generateTicket(i)}>Generează biletul {i+1}</button>{tickets[i].length?tickets[i].map((p,n)=><div className="pickLine" key={n}><Circle size={12}/><span>{p.match.home} – {p.match.away}<small>{p.market}: {p.selection}</small></span><b>{p.odd.toFixed(2)}</b></div>):<p className="notice">Apasă butonul pentru generare. Dacă nu există cote, aplicația nu inventează selecții.</p>}</article>)}</div><div className="section"><div><small>ALEGERE PERSONALĂ</small><h2>Biletul meu manual</h2></div><b>{chosen.length} selecții</b></div><p className="notice">Introdu echipele, piața, selecția și cota pentru fiecare meci pe care vrei să-l adaugi.</p><div className="match manualForm"><label className="field">Echipa gazdă<input value={manualHome} onChange={e=>MH(e.target.value)} placeholder="Ex.: Barcelona"/></label><label className="field">Echipa oaspete<input value={manualAway} onChange={e=>MA(e.target.value)} placeholder="Ex.: Real Madrid"/></label><label className="field">Piață<input value={manualMarket} onChange={e=>MM(e.target.value)} placeholder="Ex.: 1X2, GG, peste 2.5"/></label><label className="field">Selecție<input value={manualSelection} onChange={e=>MS(e.target.value)} placeholder="Ex.: 1, X, GG"/></label><label className="field">Cotă<input type="number" min="1.01" step="0.01" value={manualOdd} onChange={e=>MO(e.target.value)} placeholder="Ex.: 1.85"/></label><button className="primary" onClick={addManualMatch}><Plus size={16}/> Adaugă meciul în bilet</button></div>{chosen.map((p,i)=><div className="pickLine" key={i}><CheckCircle2 size={15}/><span>{p.match.home} – {p.match.away}<small>{p.market}: {p.selection}</small></span><b>{p.odd.toFixed(2)}</b><button onClick={()=>C(v=>v.filter((_,n)=>n!==i))}><Trash2 size={15}/></button></div>)}</>}
  {page==='Analiză'&&<><h2>Analiză statistică</h2><p className="notice">Probabilitățile statistice vor fi afișate numai când există suficiente date verificabile. Cotele nu sunt confundate cu probabilitățile.</p><div className="stat"><ChartNoAxesCombined/><b>{matches.length}</b><span>meciuri încărcate</span></div><div className="stat"><Activity/><b>{allOdds.length}</b><span>cote disponibile azi</span></div></>}
  {page==='Setări'&&<><div className="section"><div><small>INTEGRARE DATE</small><h2>Testare API-uri</h2></div><ShieldCheck/></div><p className="notice">Testează fiecare conexiune separat. Cheile sunt salvate local pe telefon.</p>{[['apiFootball','API-Football'],['rundown','TheRundown V2'],['footballData','Football-Data.org']].map(([k,n])=><div className="apiCard" key={k}><label className="field">{n}<input type="password" value={keys[k]||''} placeholder="Cheie API" onChange={e=>K({...keys,[k]:e.target.value})}/></label><button className="testBtn" onClick={()=>testApi(k)}>Testează {n}</button>{testResults[k]&&<p className="apiResult">{testResults[k]}</p>}</div>)}<button className="primary" onClick={load}>Încarcă meciurile</button></>}
- </main><footer>{[['Meciuri',House],['Analiză',ChartNoAxesCombined],['Bilete',Ticket],['Setări',Settings]].map(([n,I]:any)=><button key={n} className={page===n?'active':''} onClick={()=>S(n)}><I size={19}/>{n}</button>)}</footer></div>;
+ </main><footer><button className="backBottom" onClick={()=>{S('Meciuri');H(null);}}><ChevronLeft size={19}/>Înapoi</button>{[['Meciuri',House],['Analiză',ChartNoAxesCombined],['Bilete',Ticket],['Setări',Settings]].map(([n,I]:any)=><button key={n} className={page===n?'active':''} onClick={()=>S(n)}><I size={19}/>{n}</button>)}</footer></div>;
 }
 export default App;
