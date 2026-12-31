@@ -18,6 +18,43 @@ jobs:
       - run: npm run build
       - run: npx cap add android
       - run: npx cap sync android
+      - name: Install original 3D Fotbal Plus 2 launcher icon
+        run: |
+          ICON="assets/fotbal-plus-icon.jpg"
+          test -s "$ICON" || { echo "Imaginea 3D originală Fotbal Plus lipsește"; exit 1; }
+          python3 -m pip install --quiet Pillow
+          RES="android/app/src/main/res"
+          export ICON RES
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from PIL import Image
+          icon = Image.open(os.environ["ICON"]).convert("RGBA")
+          icon = icon.resize((512, 512), Image.Resampling.LANCZOS)
+          res = Path(os.environ["RES"])
+          foreground = res / "drawable-nodpi" / "ic_launcher_foreground.png"
+          foreground.parent.mkdir(parents=True, exist_ok=True)
+          icon.save(foreground, format="PNG", optimize=True)
+          for density, size in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}.items():
+              folder = res / f"mipmap-{density}"
+              folder.mkdir(parents=True, exist_ok=True)
+              for name in ("ic_launcher.png", "ic_launcher_round.png"):
+                  icon.resize((size, size), Image.Resampling.LANCZOS).save(folder / name, format="PNG", optimize=True)
+          PY
+          mkdir -p "$RES/mipmap-anydpi-v26" "$RES/values"
+          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
+          <resources><color name="ic_launcher_background">#06152B</color></resources>
+          EOF
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/ic_launcher_background"/>
+            <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+          test -s "$RES/drawable-nodpi/ic_launcher_foreground.png"
+          test -s "$RES/mipmap-xxxhdpi/ic_launcher.png"
+          echo "Iconița 3D originală Fotbal Plus 2 instalată în resursele Android."
       - name: Set Android version
         run: sed -i 's/versionCode 1/versionCode ${{ github.run_number }}/; s/versionName "1.0"/versionName "2.0.${{ github.run_number }}"/' android/app/build.gradle || true
       - name: Configure stable signing key
