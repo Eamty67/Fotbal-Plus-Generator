@@ -47,25 +47,24 @@ jobs:
               if not match:
                   raise SystemExit("Nu am găsit defaultConfig pentru versionName")
               source = source[:match.end()] + f'\n        versionName "1.0.{number}"' + source[match.end():]
-          marker = re.search(r'(?m)^([ \t]*)buildTypes[ \t]*\{', source)
+          marker = re.search(r'\\bbuildTypes\\s*\\{', source)
           if not marker:
               raise SystemExit("Nu am găsit buildTypes în android/app/build.gradle")
-          indent = marker.group(1)
+          line_start = source.rfind('\\n', 0, marker.start()) + 1
+          indent = source[line_start:marker.start()]
           signing = (
-              indent + 'signingConfigs {\n' +
-              indent + '    debug {\n' +
-              indent + '        storeFile file(System.getenv("HOME") + "/.android/debug.keystore")\n' +
-              indent + '        storePassword "android"\n' +
-              indent + '        keyAlias "androiddebugkey"\n' +
-              indent + '        keyPassword "android"\n' +
-              indent + '    }\n' +
-              indent + '}\n'
+              indent + 'signingConfigs {\\n' +
+              indent + '    debug {\\n' +
+              indent + '        storeFile file(System.getenv("HOME") + "/.android/debug.keystore")\\n' +
+              indent + '        storePassword "android"\\n' +
+              indent + '        keyAlias "androiddebugkey"\\n' +
+              indent + '        keyPassword "android"\\n' +
+              indent + '    }\\n' +
+              indent + '}\\n'
           )
-          source = source[:marker.start()] + signing + source[marker.start():]
-          marker = re.search(r'(?m)^(' + re.escape(indent) + r'buildTypes\s*\{)', source)
-          if not marker:
-              raise SystemExit("Nu am putut localiza din nou buildTypes după configurarea semnării")
-          source = source[:marker.end()] + '\n' + indent + '    debug { signingConfig signingConfigs.debug }' + source[marker.end():]
+          opening_end = marker.end() + len(signing)
+          source = source[:line_start] + signing + source[line_start:]
+          source = source[:opening_end] + '\\n' + indent + '    debug { signingConfig signingConfigs.debug }' + source[opening_end:]
           gradle.write_text(source)
           print(f"Android version: 1.0.{number} ({number}); explicit debug signing configured")
           PY
