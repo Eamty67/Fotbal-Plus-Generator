@@ -96,7 +96,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           APK_CERT="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1 | tr -d '[:space:]')"
-          test "$APK_CERT" = "1cb2dfdec3359ff83f2ab281770cc10887bdb59c83b57cef28741844a85f2efa" || { echo "EROARE: certificatul nu corespunde cheii persistente Fotbal Plus 2"; exit 1; }
+          test "$APK_CERT" = "739d5be4dd5f3de12ec0996f62a18fdc0bf328c363888c28e0854f307ad16e43" || { echo "EROARE: certificatul nu corespunde cheii persistente Fotbal Plus 2"; exit 1; }
           echo "Semnătura APK corespunde exact cheii persistente configurate Fotbal Plus 2."
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.fotbalplus.generator' versionCode='$BUILD_NUMBER'"
           RESOURCES="$("$AAPT" dump resources "$APK")"
