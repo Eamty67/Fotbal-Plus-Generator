@@ -10,7 +10,7 @@ const iso=(d:Date)=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.get
 const fmt=(s:string)=>new Date(s).toLocaleString('ro-RO',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
 const roText=(value:string)=>{
  const raw=String(value||'').trim(); if(!raw)return raw;
- const key=raw.toLowerCase().replace(/[–—]/g,'-').replace(/\\s+/g,' ').trim();
+ const key=raw.toLowerCase().replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();
  const exact:Record<string,string>={
   'match winner':'Rezultatul meciului (1X2)','1x2':'Rezultatul meciului (1X2)','full time result':'Rezultatul final (1X2)','match result':'Rezultatul meciului (1X2)',
   'home':'Gazde','away':'Oaspeți','draw':'Egal','yes':'Da','no':'Nu','odd':'Impar','even':'Par',
@@ -25,9 +25,10 @@ const roText=(value:string)=>{
   'winning margin':'Diferența victoriei','result':'Rezultatul meciului'
  };
  if(exact[key])return exact[key];
- let s=raw;
- s=s.replace(/Goals Over\\/Under/ig,'Total goluri – Peste/Sub')
-  .replace(/Over\\/Under/ig,'Peste/Sub')
+ let s=raw.replace(/Goals Over\/Under First Half (Over|Under)\s*([\d.]+)/ig,(_,side,n)=>'Total goluri – prima repriză: '+(side.toLowerCase()==='over'?'Peste ':'Sub ')+n.replace('.',','))
+  .replace(/Goals Over\/Under Second Half (Over|Under)\s*([\d.]+)/ig,(_,side,n)=>'Total goluri – repriza a doua: '+(side.toLowerCase()==='over'?'Peste ':'Sub ')+n.replace('.',','));
+ s=s.replace(/Goals Over\/Under/ig,'Total goluri – Peste/Sub')
+  .replace(/Over\/Under/ig,'Peste/Sub')
   .replace(/Both Teams to Score/ig,'Ambele echipe marchează')
   .replace(/Both Teams Score/ig,'Ambele echipe marchează')
   .replace(/Second Half Winner/ig,'Câștigătorul reprizei a doua')
@@ -40,12 +41,10 @@ const roText=(value:string)=>{
   .replace(/Total Goals/ig,'Total goluri').replace(/Over/ig,'Peste').replace(/Under/ig,'Sub')
   .replace(/Home/ig,'Gazde').replace(/Away/ig,'Oaspeți').replace(/Draw/ig,'Egal')
   .replace(/Yes/ig,'Da').replace(/No/ig,'Nu')
-  .replace(/\\bGG\\b/ig,'Ambele echipe marchează').replace(/\\bNG\\b/ig,'Nu marchează ambele echipe')
-  .replace(/\\b1X\\b/g,'1X').replace(/\\bX2\\b/g,'X2')
-  .replace(/(\\d+)\\.(\\d+)/g,'$1,$2');
+  .replace(/\bGG\b/ig,'Ambele echipe marchează').replace(/\bNG\b/ig,'Nu marchează ambele echipe')
+  .replace(/(\d+)\.(\d+)/g,'$1,$2');
  return s;
 };
-
 function App(){
  const [page,S]=useState('Meciuri'),[day,D]=useState(0),[matches,M]=useState<Match[]>([]),[busy,B]=useState(false),[msg,Q]=useState('Adaugă cheile API în Setări, apoi testează fiecare furnizor.'),[keys,K]=useState<any>(()=>JSON.parse(localStorage.getItem('fp2_keys')||'{}')),[chosen,C]=useState<Pick[]>(()=>JSON.parse(localStorage.getItem('fp2_manual')||'[]')),[tickets,T]=useState<Pick[][]>([[],[]]),[detail,H]=useState<string|null>(null),[testResults,TR]=useState<Record<string,string>>({}),[manualHome,MH]=useState(''),[manualAway,MA]=useState(''),[manualMarket,MM]=useState('1X2'),[manualSelection,MS]=useState('1'),[manualOdd,MO]=useState('');
  const visible=matches.filter(m=>m.date.slice(0,10)===iso(days[day]));
